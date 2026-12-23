@@ -1,2 +1,80 @@
 # html_pdf
-Local web page for merge your pdf
+
+A local web page for editing PDFs: rotate and straighten pages, merge PDFs and images, turn images into PDFs, and add text, signatures or pictures to existing pages.
+
+Everything runs in the browser. Your files are never uploaded.
+
+![Main screen showing the pages of a document](docs/images/overview.png)
+
+**[Read the user guide](docs/user-guide.md)** for every feature, step by step, with screenshots.
+
+## Getting started
+
+Download `index.html` and open it in a recent browser (double-click). This single file contains everything (styles, scripts, libraries), so there is nothing to install and it works offline.
+
+The interface is in English by default. French, German, Spanish, Italian, Portuguese and Dutch can be chosen from the list at the top of the page.
+
+### On a phone
+
+- **Android**: copy `index.html` to the phone and open it with Chrome or Firefox.
+- **iPhone**: the Files app preview does not run the page, so open it in Safari from a web address. For example, run `python3 -m http.server 8000` in this folder on a computer on the same Wi-Fi, then go to `http://<computer IP address>:8000`. GitHub Pages works too.
+
+Either way, documents are processed on the phone and nothing is sent.
+
+## Features
+
+| Action | Button | Details |
+| --- | --- | --- |
+| Add files | **Add PDF / images** | Several files at once, or drag and drop. Dropping between two pages inserts them there. |
+| Rotate by 90° | **⟲** **⟳** | One page, the selected pages, or the whole document when nothing is selected. |
+| Reorder | **←** **→** | Or drag the pages. |
+| Delete | **✕**, **Delete** | One page, or the selected pages. |
+| Straighten / crop a PDF page | **Straighten / crop** | Angle from −45° to +45° in 0.1° steps, with a guide grid. |
+| Place an image on its page | **Place / straighten** | Portrait or landscape, A4, A3, A5 or Letter, margin, angle, size and position. |
+| Add elements to a page | **Text / signature / image** | Move, resize, rotate and edit them again later. |
+| Zoom in an editor | **−** **+** **⤢** | Pinch on a phone, or Ctrl + wheel. |
+| Undo | **Undo** | Or Ctrl+Z. |
+| Export | **Download PDF** | Downloads the result under the name in the **Name** field. |
+
+| Straighten a scan | Add text and a signature |
+| --- | --- |
+| [![Straightening editor](docs/images/straighten.png)](docs/user-guide.md#straighten-or-crop-a-pdf-page) | [![Text and signature editor](docs/images/annotate.png)](docs/user-guide.md#add-text-a-signature-or-an-image) |
+
+The numbered markers in the screenshots are explained in the guide.
+
+## Limitations
+
+- Protected PDFs (password or restrictions) are rejected.
+- Bookmarks are lost on export, and form fields are no longer editable.
+- Text already in the PDF cannot be edited.
+- Cropping hides content but does not erase it from the file.
+- A signature is a picture placed on the page, not a certified electronic signature.
+
+## Development
+
+The sources are in `src/`. `index.html` at the root is generated, so do not edit it directly. After a change, rebuild it (Python 3, no dependencies):
+
+```sh
+python3 build.py
+```
+
+To add a language, add its code and name to `LANGS` in `src/i18n.js`, then one translation to every row of `TEXTS`.
+
+| File | Role |
+| --- | --- |
+| `src/index.html` | Page structure |
+| `src/style.css` | Styles, including the phone layout |
+| `src/app.js` | Application code |
+| `src/i18n.js` | Interface texts in every language |
+| `src/vendor/` | Bundled libraries and their licences |
+| `docs/` | User guide and screenshots |
+| `build.py` | Inlines everything into `index.html` |
+
+### Bundled libraries
+
+- [pdf-lib](https://github.com/Hopding/pdf-lib) 1.17.1 (MIT): writes the PDF
+- [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 (Apache 2.0): renders the page previews
+
+## License
+
+See [LICENSE](LICENSE).
