@@ -1,40 +1,84 @@
 # html_pdf
 
-Page web locale pour modifier un PDF : rotation, fusion avec d'autres PDF ou des images, conversion d'images en PDF.
+A local web page for editing PDFs: rotate and straighten pages, merge PDFs and images, turn images into PDFs, and add text, signatures or pictures to existing pages.
 
-## Utilisation
+Everything runs in the browser. Your files are never uploaded.
 
-Ouvrir `index.html` dans un navigateur récent (double-clic). Ce fichier contient tout (styles, scripts, bibliothèques) et peut être copié seul. Il n'y a ni installation, ni serveur, ni connexion : les fichiers restent sur l'ordinateur.
+## Getting started
 
-### Sur téléphone
+Download `index.html` and open it in a recent browser (double-click). This single file contains everything (styles, scripts, libraries), so there is nothing to install and it works offline.
 
-- Android : copier `index.html` sur le téléphone et l'ouvrir avec Chrome ou Firefox.
-- iPhone : l'aperçu de l'app Fichiers n'exécute pas la page. L'ouvrir dans Safari par une adresse web : `python3 -m http.server 8000` dans ce dossier sur un ordinateur du même Wi-Fi, puis `http://<adresse IP de l'ordinateur>:8000`. GitHub Pages convient aussi.
+The interface is in French; the button names are given below with their meaning.
 
-Dans tous les cas, les documents sont traités sur le téléphone et rien n'est envoyé.
+### On a phone
 
-### Fonctions
+- **Android**: copy `index.html` to the phone and open it with Chrome or Firefox.
+- **iPhone**: the Files app preview does not run the page, so open it in Safari from a web address. For example, run `python3 -m http.server 8000` in this folder on a computer on the same Wi-Fi, then go to `http://<computer IP address>:8000`. GitHub Pages works too.
 
-- **Ajouter** : bouton ou glisser-déposer, plusieurs fichiers à la fois. Déposer entre deux pages insère à cet endroit.
-- **Pivoter** : par page, pour la sélection, ou pour tout le document sans sélection.
-- **Réordonner** : glisser les pages, ou boutons ← →.
-- **Redresser / recadrer** : angle au dixième de degré (±45°) pour une image ou une page PDF, avec grille de repère. « Remplir la page » supprime les coins blancs, « Ajuster à la page » garde tout le contenu.
-- **Placer / redresser** (images) : portrait ou paysage, format (A4, A3, A5, Letter), marge, taille et position à la souris ou en millimètres.
-- **Texte / signature / image** : pose des éléments sur n'importe quelle page. Texte (police, taille, couleur, gras), signature dessinée à la souris ou au doigt, image avec option « fond blanc transparent ». Chaque élément se déplace, se redimensionne et se tourne.
-- **Annuler** : bouton ou Ctrl+Z.
+Either way, documents are processed on the phone and nothing is sent.
 
-## Limites
+## Features
 
-- Les PDF protégés (mot de passe ou restrictions) sont refusés.
-- Les signets et les champs de formulaire modifiables ne sont pas conservés à l'export.
-- La signature est une image posée sur la page, pas une signature électronique certifiée.
-- Le texte déjà présent dans le PDF ne peut pas être modifié.
+| Action | Button | Details |
+| --- | --- | --- |
+| Add files | **Ajouter PDF / images** | Several files at once, or drag and drop. Dropping between two pages inserts them there. |
+| Rotate by 90° | **⟲** **⟳** | One page, the selected pages, or the whole document when nothing is selected. |
+| Reorder | **←** **→** | Or drag the pages. |
+| Delete | **✕**, **Supprimer** | One page, or the selected pages. |
+| Straighten / crop a PDF page | **Redresser / recadrer** | Angle from −45° to +45° in 0.1° steps, with a guide grid. |
+| Place an image on its page | **Placer / redresser** | Portrait or landscape, A4, A3, A5 or Letter, margin, angle, size and position. |
+| Add elements to a page | **Texte / signature / image** | See below. |
+| Undo | **Annuler** | Or Ctrl+Z. |
+| Export | **Télécharger le PDF** | Downloads the result under the name in the **Nom** field. |
 
-## Développement
+When straightening or placing, **Remplir la page** fills the page and leaves no white corners, while **Ajuster à la page** keeps all the content visible.
 
-Les sources sont dans `src/`. Après modification, lancer `python3 build.py` pour régénérer `index.html`.
+### Text, signatures and images
 
-## Bibliothèques incluses (`src/vendor/`)
+- **Text**: font, size, colour and bold. It stays selectable in the exported PDF, except for text with emoji or non-Latin characters, which is exported as an image.
+- **Signature**: drawn with a mouse or finger, in black or blue. It can be reused on other pages until the tool is closed.
+- **Image**: the **Fond blanc transparent** option makes a white background see-through, which suits scanned signatures and stamps.
 
-- [pdf-lib](https://github.com/Hopding/pdf-lib) 1.17.1 (MIT) : écriture du PDF
-- [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 (Apache 2.0) : aperçu des pages
+Elements can be moved, resized, rotated and edited again later. In the editor:
+
+| Input | Effect |
+| --- | --- |
+| Drag / drag a corner | Move / resize |
+| Two-finger pinch | Resize |
+| Arrow keys (with Shift) | Move by 1 mm (10 mm) |
+| `+` / `-` | Resize |
+| Delete | Remove the element |
+
+The keyboard shortcuts apply when the frame around the element has focus: click the element first.
+
+## Limitations
+
+- Protected PDFs (password or restrictions) are rejected.
+- Bookmarks are lost on export, and form fields are no longer editable.
+- Text already in the PDF cannot be edited.
+- A signature is a picture placed on the page, not a certified electronic signature.
+
+## Development
+
+The sources are in `src/`. `index.html` at the root is generated, so do not edit it directly. After a change, rebuild it (Python 3, no dependencies):
+
+```sh
+python3 build.py
+```
+
+| File | Role |
+| --- | --- |
+| `src/index.html` | Page structure |
+| `src/style.css` | Styles, including the phone layout |
+| `src/app.js` | Application code |
+| `src/vendor/` | Bundled libraries and their licences |
+| `build.py` | Inlines everything into `index.html` |
+
+### Bundled libraries
+
+- [pdf-lib](https://github.com/Hopding/pdf-lib) 1.17.1 (MIT): writes the PDF
+- [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 (Apache 2.0): renders the page previews
+
+## License
+
+See [LICENSE](LICENSE).
