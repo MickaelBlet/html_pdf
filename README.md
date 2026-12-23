@@ -32,6 +32,7 @@ Either way, documents are processed on the phone and nothing is sent.
 | Straighten / crop a PDF page | **Straighten / crop** | Angle from −45° to +45° in 0.1° steps, with a guide grid. |
 | Place an image on its page | **Place / straighten** | Portrait or landscape, A4, A3, A5 or Letter, margin, angle, size and position. |
 | Add elements to a page | **Text / signature / image** | Move, resize, rotate and edit them again later. |
+| Zoom in an editor | **−** **+** **⤢** | Pinch on a phone, or Ctrl + wheel. |
 | Undo | **Undo** | Or Ctrl+Z. |
 | Export | **Download PDF** | Downloads the result under the name in the **Name** field. |
 

@@ -652,6 +652,9 @@ function openEditor(id, mode) {
     : ed.kind === 'pdf' ? t('Straighten page') : t('Image placement');
   edPic = picture(ed);
   editorError('');
+  view.zoom = 1; view.x = view.y = 0;
+  $('editor').classList.remove('wide');
+  $('wide').setAttribute('aria-pressed', false);
   $('editor').classList.toggle('annot', mode === 'annot');
   $('editor').showModal();
   if (ed.kind === 'pdf') { // sharper render than the thumbnail
@@ -684,7 +687,7 @@ function drawPic() {
     [c.width, c.height] = ed.turn % 180 ? [edPic.height, edPic.width] : [edPic.width, edPic.height];
     drawTurned(c.getContext('2d'), edPic, ed.turn, 0, 0, c.width, c.height);
   } else {
-    const [W, H] = sheetSize(ed), k = scale * Math.min(3, devicePixelRatio || 1);
+    const [W, H] = sheetSize(ed), k = Math.min(3400 / Math.max(W, H), scale * Math.min(3, devicePixelRatio || 1));
     bg.width = Math.max(1, Math.round(W * k)); bg.height = Math.max(1, Math.round(H * k));
     drawTurned(bg.getContext('2d'), edPic, ed.turn, ed.x * k, ed.y * k, ed.w * k, ed.h * k, ed.angle);
   }
@@ -706,21 +709,30 @@ function buildItems() {
 const css = (el, x, y, w, h) => Object.assign(el.style,
   { left: x * scale + 'px', top: y * scale + 'px', width: w * scale + 'px', height: h * scale + 'px' });
 
-function showItem(it) {
+function showItem(it, fast) {
   const c = itemEls.get(it), k = scale * Math.min(3, devicePixelRatio || 1);
   css(c, it.x, it.y, it.w, it.h);
   c.style.transform = `rotate(${it.angle}deg)`;
   c.style.mixBlendMode = it.multiply ? 'multiply' : '';
-  c.width = Math.max(1, Math.min(4000, Math.ceil(it.w * k))); c.height = Math.max(1, Math.min(4000, Math.ceil(it.h * k)));
+  if (fast) return; // during a gesture, only stretch the existing drawing
+  const f = Math.min(k, 2400 / Math.max(it.w, it.h));
+  c.width = Math.max(1, Math.ceil(it.w * f)); c.height = Math.max(1, Math.ceil(it.h * f));
   drawItem(c.getContext('2d'), { ...it, x: 0, y: 0, angle: 0, multiply: false }, c.width / it.w);
 }
 
-function showEditor(all = true) {
-  const [W, H] = sheetSize(ed), st = $('stage'), o = cur(), room = edMode === 'annot' ? 24 : 60;
-  scale = Math.max(0.05, Math.min((st.clientWidth - room) / W, (st.clientHeight - room) / H));
+// Scale at which the whole sheet fits in the preview area.
+function fitScale() {
+  const [W, H] = sheetSize(ed), st = $('stage'), room = edMode === 'annot' ? 24 : 60;
+  return Math.max(0.05, Math.min((st.clientWidth - room) / W, (st.clientHeight - room) / H));
+}
+function showEditor(all = true, fast = false) {
+  const [W, H] = sheetSize(ed), st = $('stage'), o = cur();
+  scale = fitScale() * view.zoom;
   css($('sheet'), 0, 0, W, H);
+  $('sheet').style.transform = `translate(${view.x}px, ${view.y}px)`;
+  $('zoomFit').textContent = Math.round(view.zoom * 100) + '%';
   css($('margin'), ed.margin, ed.margin, W - 2 * ed.margin, H - 2 * ed.margin);
-  if (all) ed.items.forEach(showItem); else if (o && o !== ed) showItem(o);
+  if (all) ed.items.forEach(it => showItem(it, fast)); else if (o && o !== ed) showItem(o);
   if (ed.kind === 'image') {
     document.querySelector(`[name=orient][value=${ed.landscape ? 'landscape' : 'portrait'}]`).checked = true;
     $('fmt').value = ed.fmt;
@@ -731,6 +743,10 @@ function showEditor(all = true) {
   if (!o) return;
   css($('box'), o.x, o.y, o.w, o.h);
   $('box').style.transform = `rotate(${o.angle}deg)`;
+  // Small elements get fewer handles, moved outwards, so they stay easy to grab.
+  $('box').classList.toggle('tiny', Math.min(o.w, o.h) * scale < 56);
+  const below = st.clientHeight / 2 + view.y + (o.y + o.h - H / 2) * scale;
+  $('box').classList.toggle('flip', below > st.clientHeight - 64);
   $('angle').value = o.angle;
   if (document.activeElement !== $('angleNum')) $('angleNum').value = o.angle;
   const [ox, oy] = overhang();
@@ -809,16 +825,21 @@ function choose(it) { sel = it; showFields(); showEditor(false); }
 
 // Adds an element at the centre, slightly offset if there are others.
 function addItem(it) {
-  const [W, H] = sheetSize(ed), shift = ed.items.length % 6 * 14;
+  const shift = ed.items.length % 6 * 14;
   Object.assign(it, { turn: 0, angle: 0 });
   if (it.type === 'text') measureText(it);
-  it.x = (W - it.w) / 2 + shift; it.y = (H - it.h) / 2 + shift;
+  // In the middle of what is on screen, but never off the page.
+  const st = $('stage').getBoundingClientRect(), [W, H] = sheetSize(ed);
+  const c = toSheet({ x: st.left + st.width / 2, y: st.top + st.height / 2 });
+  const keep = (v, size, full) => Math.max(0, Math.min(full - size, v - size / 2 + shift));
+  it.x = keep(c.x, it.w, W); it.y = keep(c.y, it.h, H);
   ed.items.push(it);
   sel = it;
   refreshEditor();
 }
 function addPicture(src, share, multiply = false) {
-  const [W, H] = sheetSize(ed), w = Math.min(W * share, H * share * src.w / src.h);
+  const [W, H] = sheetSize(ed), k = share / Math.max(1, view.zoom); // stays in view when zoomed in
+  const w = Math.min(W * k, H * k * src.w / src.h);
   addItem({ type: 'image', src, multiply, w, h: w * src.h / src.w });
 }
 function removeItem() {
@@ -925,71 +946,186 @@ $('signOk').onclick = async () => {
   addPicture(lastSign, 0.3);
 };
 
+/* View: zoom and pan */
+
+// `zoom` is relative to the whole sheet fitting on screen; x, y: offset of the sheet centre, in screen pixels.
+const view = { zoom: 1, x: 0, y: 0 };
+let settle = 0;
+function clampView() {
+  const st = $('stage'), [W, H] = sheetSize(ed);
+  view.zoom = Math.min(8, Math.max(0.5, view.zoom));
+  const px = fitScale() * view.zoom;
+  // Some overscroll, so that the edges of the page can be brought to the middle of the screen.
+  const lim = (page, room) => view.zoom <= 1 ? 0 : Math.max(0, (page - room) / 2) + room / 3;
+  const lx = lim(W * px, st.clientWidth), ly = lim(H * px, st.clientHeight);
+  view.x = Math.min(lx, Math.max(-lx, view.x)); view.y = Math.min(ly, Math.max(-ly, view.y));
+}
+function updateView() {
+  clampView();
+  showEditor(true, true);
+  clearTimeout(settle);
+  settle = setTimeout(sharpen, 200); // redraw in full quality once the gesture is over
+}
+// Zooms while keeping the page point under (cx, cy) in place.
+function zoomAt(zoom, cx, cy) {
+  const r = $('stage').getBoundingClientRect(), old = view.zoom;
+  view.zoom = Math.min(8, Math.max(0.5, zoom));
+  const px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2, k = view.zoom / old;
+  view.x = px - (px - view.x) * k; view.y = py - (py - view.y) * k;
+  updateView();
+}
+function zoomStep(k) {
+  const r = $('stage').getBoundingClientRect(), b = cur() && edMode === 'annot' && !$('box').hidden && $('box').getBoundingClientRect();
+  // Zoom towards the selected element when it is in view, otherwise towards the middle.
+  const x = b ? b.left + b.width / 2 : 0, y = b ? b.top + b.height / 2 : 0;
+  const inside = b && x > r.left && x < r.right && y > r.top && y < r.bottom;
+  zoomAt(view.zoom * k, inside ? x : r.left + r.width / 2, inside ? y : r.top + r.height / 2);
+}
+function sharpen() {
+  if (!ed) return;
+  showEditor(); drawPic();
+  if (ed.kind !== 'pdf' || !edPic) return;
+  const have = Math.max(edPic.width, edPic.height), page = ed;
+  const need = Math.min(3400, Math.max(ed.w, ed.h) * scale * (devicePixelRatio || 1));
+  if (need < have * 1.15) return;
+  queue = queue.then(() => ed === page ? renderPdf(page, need) : null)
+    .then(c => { if (c && ed === page) { edPic = c; drawPic(); } }, console.error);
+}
+$('zoomIn').onclick = () => zoomStep(1.5);
+$('zoomOut').onclick = () => zoomStep(1 / 1.5);
+$('zoomFit').onclick = () => { view.zoom = 1; view.x = view.y = 0; updateView(); };
+$('wide').onclick = () => {
+  $('wide').setAttribute('aria-pressed', $('editor').classList.toggle('wide'));
+  updateView();
+};
+$('stage').addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) zoomAt(view.zoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+  else if (view.zoom > 1) { view.x -= e.deltaX; view.y -= e.deltaY; updateView(); }
+}, { passive: false });
+
 /* Mouse, touch, keyboard */
 
-// Pinching with two fingers anywhere on the preview resizes around the centre.
-const touches = new Map();
-let pinch = null;
-const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 function aroundCenter(o, w) {
   const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
   setWidth(w);
   o.x = cx - o.w / 2; o.y = cy - o.h / 2;
 }
-$('stage').addEventListener('pointerdown', e => {
-  if (e.isPrimary) touches.clear();
-  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (touches.size !== 2 || !cur()) return;
-  $('box').onpointermove = null;
-  pinch = { d: Math.max(1, spread()), w: cur().w };
-}, true);
-window.addEventListener('pointermove', e => {
-  if (!touches.has(e.pointerId)) return;
-  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (!pinch || touches.size !== 2 || !cur()) return;
-  aroundCenter(cur(), pinch.w * spread() / pinch.d);
-  showEditor(false);
-});
-for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => { touches.delete(e.pointerId); pinch = null; });
+// Screen position to sheet position, in points.
+function toSheet(p) {
+  const r = $('sheet').getBoundingClientRect();
+  return { x: (p.x - r.left) / scale, y: (p.y - r.top) / scale };
+}
+// A finger is imprecise: accept touches that land just beside an element, topmost first.
+function itemNear(p) {
+  const q = toSheet(p), slop = 16 / scale;
+  return ed.items.findLast(it => {
+    const [w, h] = extent(it.w, it.h, it.angle);
+    return Math.abs(q.x - it.x - it.w / 2) < w / 2 + slop && Math.abs(q.y - it.y - it.h / 2) < h / 2 + slop;
+  }) ?? null;
+}
+
+const fingers = new Map();
+let pinch = null, drag = null;
+const middle = () => {
+  const [a, b] = [...fingers.values()];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+};
 
 $('stage').onpointerdown = e => {
-  if (e.button || pinch || touches.size > 1) return;
-  const box = $('box');
-  if (!box.contains(e.target)) {
-    if (edMode === 'content') return;
-    choose(e.target.item ?? null);
-    if (!sel) return;
-  }
+  if (e.button || e.target.closest('#viewbar')) return;
   e.preventDefault();
-  const o = cur(), corner = e.target.dataset.c, s = { ...o }, r = o.w / o.h;
-  box.focus({ preventScroll: true });
-  box.setPointerCapture(e.pointerId);
-  box.onpointermove = m => {
-    const dx = (m.clientX - e.clientX) / scale, dy = (m.clientY - e.clientY) / scale;
-    if (!dx && !dy) return;
-    touched(o);
-    if (corner) {
-      const left = corner[1] === 'w', top = corner[0] === 'n';
-      const t = o.angle * Math.PI / 180, c = Math.cos(t), n = Math.sin(t);
-      const lx = dx * c + dy * n, ly = dy * c - dx * n; // movement in tilted space
-      const gw = left ? -lx : lx, gh = (top ? -ly : ly) * r;
-      setWidth(s.w + (Math.abs(gw) > Math.abs(gh) ? gw : gh));
-      // The opposite corner stays fixed: the centre moves by half the growth.
-      const mx = (left ? -1 : 1) * (o.w - s.w) / 2, my = (top ? -1 : 1) * (o.h - s.h) / 2;
-      o.x = s.x + s.w / 2 + mx * c - my * n - o.w / 2;
-      o.y = s.y + s.h / 2 + mx * n + my * c - o.h / 2;
-    } else {
-      const [W, H] = sheetSize(ed), g = 6 / scale;
-      // Snap to the centre, margins and edges.
-      const snap = (v, size, full) => [(full - size) / 2, ed.margin, full - ed.margin - size, 0, full - size]
-        .find(t => Math.abs(t - v) < g) ?? v;
-      const [ox, oy] = overhang();
-      o.x = snap(s.x + dx - ox, s.w + 2 * ox, W) + ox; o.y = snap(s.y + dy - oy, s.h + 2 * oy, H) + oy;
-    }
-    showEditor(false);
-  };
-  box.onpointerup = box.onpointercancel = () => { box.onpointermove = null; };
+  if (e.isPrimary) { fingers.clear(); pinch = null; endMove(); }
+  const p = { x: e.clientX, y: e.clientY };
+  fingers.set(e.pointerId, p);
+  $('stage').setPointerCapture(e.pointerId);
+  if (fingers.size === 2) { // second finger: zoom and pan the view, undoing any move just started
+    if (drag?.o) { Object.assign(drag.o, drag.start); showEditor(false); }
+    endMove();
+    pinch = middle();
+    return;
+  }
+  if (fingers.size > 2) return;
+  let o = null;
+  if ($('box').contains(e.target)) o = cur();
+  else if (edMode === 'annot') {
+    const it = e.target.item ?? (e.pointerType === 'touch' ? itemNear(p) : null);
+    if (it) { choose(it); o = it; }
+  }
+  if (o) $('box').focus({ preventScroll: true });
+  drag = { id: e.pointerId, o, corner: o && e.target.dataset.c, start: o && { ...o }, from: p, at: p,
+    page: toSheet(p), vx: view.x, vy: view.y, moved: false, slop: e.pointerType === 'touch' ? 6 : 1, timer: 0 };
 };
+$('stage').onpointermove = e => {
+  if (!fingers.has(e.pointerId)) return;
+  const p = { x: e.clientX, y: e.clientY };
+  fingers.set(e.pointerId, p);
+  if (pinch && fingers.size === 2) {
+    const m = middle();
+    zoomAt(view.zoom * m.d / pinch.d, pinch.x, pinch.y);
+    view.x += m.x - pinch.x; view.y += m.y - pinch.y;
+    updateView();
+    pinch = m;
+    return;
+  }
+  if (drag?.id !== e.pointerId) return;
+  if (!drag.moved) { // a tap must not nudge the element
+    if (Math.hypot(p.x - drag.from.x, p.y - drag.from.y) < drag.slop) return;
+    drag.moved = true;
+    if (drag.slop > 1) { drag.from = p; drag.page = toSheet(p); }
+    if (drag.o) drag.timer = setInterval(edgeScroll, 16);
+  }
+  drag.at = p;
+  if (drag.o) moveItem();
+  else { view.x = drag.vx + p.x - drag.from.x; view.y = drag.vy + p.y - drag.from.y; updateView(); }
+};
+function endMove() { clearInterval(drag?.timer); drag = null; }
+$('stage').onpointerup = $('stage').onpointercancel = e => {
+  if (!fingers.delete(e.pointerId)) return;
+  pinch = null;
+  if (drag?.id !== e.pointerId) return;
+  if (!drag.o && !drag.moved && edMode === 'annot') choose(null); // tap on an empty area
+  endMove();
+};
+
+// When zoomed in, dragging near the edge of the screen scrolls the page.
+function edgeScroll() {
+  if (view.zoom <= 1 || !drag?.o || !ed) return;
+  const r = $('stage').getBoundingClientRect(), zone = 32;
+  const push = (v, lo, hi) => v < lo + zone ? 5 : v > hi - zone ? -5 : 0;
+  const dx = push(drag.at.x, r.left, r.right), dy = push(drag.at.y, r.top, r.bottom), { x, y } = view;
+  if (!dx && !dy) return;
+  view.x += dx; view.y += dy;
+  clampView();
+  if (view.x === x && view.y === y) return;
+  updateView();
+  moveItem();
+}
+
+function moveItem() {
+  const { o, corner, start: s, page } = drag, r = s.w / s.h, q = toSheet(drag.at);
+  const dx = q.x - page.x, dy = q.y - page.y;
+  touched(o);
+  if (corner) {
+    const left = corner[1] === 'w', top = corner[0] === 'n';
+    const a = o.angle * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
+    const lx = dx * c + dy * n, ly = dy * c - dx * n; // movement in tilted space
+    const gw = left ? -lx : lx, gh = (top ? -ly : ly) * r;
+    setWidth(s.w + (Math.abs(gw) > Math.abs(gh) ? gw : gh));
+    // The opposite corner stays fixed: the centre moves by half the growth.
+    const mx = (left ? -1 : 1) * (o.w - s.w) / 2, my = (top ? -1 : 1) * (o.h - s.h) / 2;
+    o.x = s.x + s.w / 2 + mx * c - my * n - o.w / 2;
+    o.y = s.y + s.h / 2 + mx * n + my * c - o.h / 2;
+  } else {
+    const [W, H] = sheetSize(ed), g = 6 / scale;
+    // Snap to the centre, margins and edges.
+    const snap = (v, size, full) => [(full - size) / 2, ed.margin, full - ed.margin - size, 0, full - size]
+      .find(goal => Math.abs(goal - v) < g) ?? v;
+    const [ox, oy] = overhang();
+    o.x = snap(s.x + dx - ox, s.w + 2 * ox, W) + ox; o.y = snap(s.y + dy - oy, s.h + 2 * oy, H) + oy;
+  }
+  showEditor(false);
+}
 $('box').onkeydown = e => {
   const d = (e.shiftKey ? 10 : 1) * MM, o = cur();
   const mv = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
@@ -1033,7 +1169,7 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if (e.key === 'Delete' && selected.size) remove(selected);
 });
-window.addEventListener('resize', () => { if ($('editor').open) { showEditor(); drawPic(); } if ($('signer').open) showPad(); });
+window.addEventListener('resize', () => { if ($('editor').open) updateView(); if ($('signer').open) showPad(); });
 window.addEventListener('beforeunload', e => { if (dirty && pages.length) e.preventDefault(); });
 
 /* ---------- Language ---------- */

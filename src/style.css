@@ -84,6 +84,18 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 #box i[data-c=ne] { left: 100%; top: 0; cursor: nesw-resize; }
 #box i[data-c=sw] { left: 0; top: 100%; cursor: nesw-resize; }
 #box i[data-c=se] { left: 100%; top: 100%; cursor: nwse-resize; }
+#viewbar { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: flex; gap: 4px; }
+#viewbar button { min-width: 38px; padding: 4px 8px; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+#zoomFit { min-width: 60px; font-variant-numeric: tabular-nums; }
+#wide[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* Enlarged page area: settings are hidden, Cancel and Apply remain. */
+#editor.wide .ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+#editor.wide #fields { display: none; }
+#grip { display: none; }
+.annot #box.tiny i { --out: 8px; }
+.annot #box.tiny i[data-c=ne], .annot #box.tiny i[data-c=sw] { display: none; }
+#box i[data-c=nw] { transform: translate(calc(-1 * var(--out, 0px)), calc(-1 * var(--out, 0px))); }
+#box i[data-c=se] { transform: translate(var(--out, 0px), var(--out, 0px)); }
 #panel { position: relative; z-index: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
 #fields { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px; }
 #fields > * { flex: none; }
@@ -129,7 +141,17 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .seg label span { padding: 11px; }
   .check { padding: 10px 0; }
   .check input { width: 22px; height: 22px; flex: none; }
-  #box i::before { content: ""; position: absolute; inset: -15px; }
+  #box i::before { content: ""; position: absolute; inset: -13px; }
+  /* Stacked beside the page rather than over it. */
+  #viewbar { flex-direction: column-reverse; right: 6px; bottom: 6px; }
+  #viewbar button { min-width: 44px; width: 52px; padding: 2px; }
+  #zoomFit { font-size: 14px; }
+  /* Move handle beside the element, so the finger does not hide it. */
+  .annot #box::before { content: ""; position: absolute; inset: -14px; }
+  .annot #box.tiny i { --out: 14px; }
+  .annot #grip { position: absolute; left: 50%; top: calc(100% + 24px); display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px;
+    border-radius: 50%; background: #0b7c8b; color: #fff; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgb(0 0 0 / .4); }
+  .annot #box.flip #grip { top: auto; bottom: calc(100% + 24px); }
   .thumb { -webkit-touch-callout: none; user-select: none; }
 }
 @media (max-width: 760px) {
@@ -154,7 +176,7 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .acts { flex-wrap: wrap; }
   .acts button { flex: 1 0 30%; }
   #editor { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
-  .ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: 42% minmax(0, 1fr); }
+  .ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48% minmax(0, 1fr); }
   #fields { padding: 14px; }
   #panel h2 { display: none; }
 }

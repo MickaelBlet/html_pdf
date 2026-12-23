@@ -8,6 +8,7 @@ The interface is in English by default; see [Change the language](#change-the-la
 - [Straighten or crop a PDF page](#straighten-or-crop-a-pdf-page)
 - [Place an image on its page](#place-an-image-on-its-page)
 - [Add text, a signature or an image](#add-text-a-signature-or-an-image)
+- [Zoom and move around the page](#zoom-and-move-around-the-page)
 - [Export](#export)
 - [Use it on a phone](#use-it-on-a-phone)
 - [Mouse, touch and keyboard](#mouse-touch-and-keyboard)
@@ -68,6 +69,7 @@ Use this for a crooked scan, or to enlarge and reposition a page's content. The 
 | 6 | **Position** | Aligns the content with a corner, an edge or the centre. |
 | 7 | **Exact values (mm)** | Left and top position, width and height, in millimetres. Proportions are always kept. |
 | 8 | **Apply** | Applies the changes. **Cancel** closes the editor without saving them. |
+| 9 | View buttons | [Zoom](#zoom-and-move-around-the-page) in or out. Only the view changes, not the page. |
 
 To crop to a specific area, enlarge the content with a corner handle and drag it into position. Anything outside the sheet is dimmed in the editor and hidden in the PDF.
 
@@ -113,6 +115,7 @@ Elements can be added to any page, whether it comes from a PDF or an image.
 | 9 | **Delete this element** | Deletes the selected element. |
 | 10 | **Straighten (degrees)** | Tilts the element. |
 | 11 | **Quarter turn** | Rotates the element by 90°. |
+| 12 | View buttons | [Zoom](#zoom-and-move-around-the-page) in or out to place elements precisely. |
 
 Scroll the panel down for the exact position and size. Click an element to select it, and an empty area to deselect it.
 
@@ -135,6 +138,21 @@ For a signature scanned on white paper, use **+ Image** and tick **Transparent w
 > [!NOTE]
 > The signature is a picture placed on the page. It is not a certified electronic signature.
 
+## Zoom and move around the page
+
+Every editor has the same view buttons. They only change what you see, never the exported page.
+
+| Button | What it does |
+| --- | --- |
+| **−** / **+** | Zooms out or in, from 50% to 800%. When an added element is selected and visible, the zoom is centred on it. |
+| Percentage | Shows the current zoom. Click it to see the whole page again. |
+| **⤢** | Enlarges the page area by hiding the settings. Click it again to bring them back. |
+
+- **Touch**: pinch with two fingers to zoom, and move both fingers to scroll the page. When adding elements, you can also scroll with one finger from an empty area.
+- **Mouse**: Ctrl + wheel to zoom. Once zoomed in, the wheel scrolls the page; when adding elements, you can also drag an empty area.
+
+While zoomed in, dragging an element to the edge of the screen scrolls the page. New elements are placed in the middle of the visible area.
+
 ## Export
 
 Enter a name in **Name**, then click **Download PDF**. The original files are never modified.
@@ -147,7 +165,18 @@ Enter a name in **Name**, then click **Download PDF**. The original files are ne
 
 ![Phone layout: page list, signature pad and element editor](images/phone.png)
 
-The layout adapts to small screens: the page tools move to the bottom and the editors take the full screen. The [README](../README.md#on-a-phone) explains how to open the tool on Android and iPhone.
+The layout adapts to small screens: the page tools move to the bottom and the editors take the full screen.
+
+To place text, a signature or an image precisely:
+
+1. Add the element, then pinch to zoom in on the area you want.
+2. Drag the round **move handle** next to the element, so that your finger does not hide it. You can also drag the element itself.
+3. Drag a corner handle to resize it. Small elements only show two corner handles, set slightly apart so they are easier to grab.
+4. Tap **⤢** if you need more room.
+
+A touch that lands just beside an element still selects it, and a simple tap never moves it.
+
+ The [README](../README.md#on-a-phone) explains how to open the tool on Android and iPhone.
 
 ## Mouse, touch and keyboard
 
@@ -166,7 +195,8 @@ The layout adapts to small screens: the page tools move to the bottom and the ed
 | --- | --- |
 | Drag | Move |
 | Drag a corner | Resize |
-| Two-finger pinch | Resize |
+| Two-finger pinch, or Ctrl + wheel | Zoom the view |
+| Two-finger drag, or wheel | Scroll the page when zoomed in |
 | Arrow keys / Shift + arrow keys | Move by 1 mm / 10 mm |
 | `+` / `-` | Enlarge / shrink by 5% |
 | Delete | Delete the selected added element |

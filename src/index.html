@@ -45,9 +45,17 @@
       <div id="box" tabindex="0" role="group" aria-label="Content: arrow keys to move, plus and minus to resize">
         <canvas id="pic"></canvas>
         <i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i>
+        <span id="grip"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></span>
       </div>
       <div id="grid"></div>
-    </div></div>
+    </div>
+      <div id="viewbar">
+        <button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+        <button type="button" id="zoomFit" title="Show the whole page">100%</button>
+        <button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" id="wide" aria-label="Enlarge the page area" title="Enlarge the page area" aria-pressed="false">⤢</button>
+      </div>
+    </div>
     <form id="panel" method="dialog">
       <div id="fields">
       <h2 id="edTitle">Image placement</h2>
@@ -58,7 +66,7 @@
         <button type="button" id="addImage">+ Image</button>
         <input id="itemFile" type="file" accept="image/*" hidden>
       </div>
-      <p data-for="none" class="hint">Add an element, then drag it on the page. Tap an element to edit it.</p>
+      <p data-for="none" class="hint">Add an element, then drag it on the page. Tap an element to edit it. Pinch or use + and − to zoom.</p>
       <div data-for="text" class="stack">
         <label>Text <textarea id="txt" rows="3"></textarea></label>
         <div class="two">
