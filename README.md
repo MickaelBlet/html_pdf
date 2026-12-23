@@ -2,6 +2,8 @@
 
 A local web page for editing PDFs: rotate and straighten pages, merge PDFs and images, turn images into PDFs, and add text, signatures or pictures to existing pages.
 
+**[Open the PDF editor](https://mickaelblet.github.io/html_pdf/)**
+
 Everything runs in the browser. Your files are never uploaded.
 
 ![Main screen showing the pages of a document](docs/images/overview.png)
@@ -10,16 +12,22 @@ Everything runs in the browser. Your files are never uploaded.
 
 ## Getting started
 
-Download `index.html` and open it in a recent browser (double-click). This single file contains everything (styles, scripts, libraries), so there is nothing to install and it works offline.
+Open <https://mickaelblet.github.io/html_pdf/> in a recent browser.
+
+To keep your own copy, download `index.html` and double-click it. This single file contains everything (styles, scripts, libraries), so there is nothing to install and it works offline.
 
 The interface is in English by default. French, German, Spanish, Italian, Portuguese and Dutch can be chosen from the list at the top of the page.
 
 ### On a phone
 
-- **Android**: copy `index.html` to the phone and open it with Chrome or Firefox.
-- **iPhone**: the Files app preview does not run the page, so open it in Safari from a web address. For example, run `python3 -m http.server 8000` in this folder on a computer on the same Wi-Fi, then go to `http://<computer IP address>:8000`. GitHub Pages works too.
+Open <https://mickaelblet.github.io/html_pdf/> in the phone's browser.
 
-Either way, documents are processed on the phone and nothing is sent.
+To use a local copy instead:
+
+- **Android**: copy `index.html` to the phone and open it with Chrome or Firefox.
+- **iPhone**: the Files app preview does not run the page. Run `python3 -m http.server 8000` in this folder on a computer on the same Wi-Fi, then open `http://<computer IP address>:8000` in Safari.
+
+In every case, documents are processed on the phone and nothing is sent.
 
 ## Features
 
