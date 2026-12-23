@@ -1,5 +1,7 @@
 # User guide
 
+**[Open the PDF editor](https://mickaelblet.github.io/html_pdf/)**
+
 The interface is in English by default; see [Change the language](#change-the-language). This guide uses the English button names. The numbers in the tables match the red markers on the screenshots; the markers are not part of the application.
 
 - [Open files](#open-files)
