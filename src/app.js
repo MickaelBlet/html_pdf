@@ -8,6 +8,8 @@ const THUMB = 400; // plus grand côté des miniatures, en pixels
 //  { id, kind:'pdf'|'image', src, margin, mode, turn, angle, x, y, w, h }
 //    + index pour un PDF ; + fmt, landscape pour une image
 //  x, y, w, h : cadre du contenu sur la feuille affichée, en points, depuis le coin haut-gauche.
+//  items : éléments posés par-dessus, dans le même repère, avec aussi x, y, w, h, turn, angle :
+//    { type:'text', text, font, bold, color, size } ou { type:'image', src, multiply }
 //  turn : quarts de tour horaires. angle : redressement fin (degrés, horaire) autour du centre du cadre.
 let pages = [];
 let selected = new Set();
@@ -62,7 +64,7 @@ async function loadPdf(bytes, name) {
     .catch(() => { throw new Error('PDF illisible ou endommagé.'); });
   const src = { name, lib, view, thumbs: [], sizes: lib.getPages().map(pageSize) };
   return lib.getPageIndices().map(index => ({
-    ...place({ id: nextId++, kind: 'pdf', src, index, margin: 0, mode: 'fit', turn: 0, angle: 0 }), mode: 'free' }));
+    ...place({ id: nextId++, kind: 'pdf', src, index, margin: 0, mode: 'fit', turn: 0, angle: 0, items: [] }), mode: 'free' }));
 }
 
 // Zone visible d'une page (CropBox limitée à la MediaBox) et sa taille une fois affichée.
@@ -78,7 +80,13 @@ function pageSize(page) {
   return { box, rot, w: rot % 180 ? box.height : box.width, h: rot % 180 ? box.width : box.height };
 }
 
-async function loadImage(file, bytes, type) {
+const canvasBytes = async (c, mime = 'image/png') => {
+  const blob = await new Promise(r => c.toBlob(r, mime, 0.95));
+  if (!blob) throw new Error('image trop grande.');
+  return new Uint8Array(await blob.arrayBuffer());
+};
+
+async function readImage(file, bytes, type) {
   const img = new Image();
   img.src = URL.createObjectURL(file);
   try { await img.decode(); } catch { throw new Error('format non pris en charge par ce navigateur.'); }
@@ -90,9 +98,7 @@ async function loadImage(file, bytes, type) {
     c.width = Math.max(1, Math.floor(w * f)); c.height = Math.max(1, Math.floor(h * f));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const mime = type === 'jpg' ? 'image/jpeg' : 'image/png';
-    const blob = await new Promise(r => c.toBlob(r, mime, 0.95));
-    if (!blob) throw new Error('image trop grande.');
-    bytes = new Uint8Array(await blob.arrayBuffer());
+    bytes = await canvasBytes(c, mime);
     if (type === 'other') type = 'png';
   }
   // Copie réduite : suffit pour l'aperçu et évite de redessiner une photo entière.
@@ -101,8 +107,12 @@ async function loadImage(file, bytes, type) {
   preview.width = Math.max(1, Math.round(w * k)); preview.height = Math.max(1, Math.round(h * k));
   preview.getContext('2d').drawImage(img, 0, 0, preview.width, preview.height);
   URL.revokeObjectURL(img.src);
-  const src = { name: file.name, bytes, type, w, h, preview };
-  return [place({ id: nextId++, kind: 'image', src, fmt: 'A4', landscape: w > h, margin: 10 * MM, mode: 'fit', turn: 0, angle: 0 })];
+  return { name: file.name, bytes, type, w, h, preview };
+}
+async function loadImage(file, bytes, type) {
+  const src = await readImage(file, bytes, type);
+  return [place({ id: nextId++, kind: 'image', src, fmt: 'A4', landscape: src.w > src.h, margin: 10 * MM,
+    mode: 'fit', turn: 0, angle: 0, items: [] })];
 }
 
 async function addFiles(files, at = pages.length) {
@@ -168,6 +178,7 @@ function drawTurned(ctx, source, turn, x, y, w, h, angle = 0) {
   ctx.translate(x + w / 2, y + h / 2);
   ctx.rotate((turn + angle) * Math.PI / 180);
   const [a, b] = turn % 180 ? [h, w] : [w, h];
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, -a / 2, -b / 2, a, b);
   ctx.restore();
 }
@@ -175,10 +186,67 @@ function drawTurned(ctx, source, turn, x, y, w, h, angle = 0) {
 // Tourne la feuille avec son contenu : le placement suit.
 function rotatePage(p, deg) {
   const [W, H] = sheetSize(p), cw = deg === 90;
-  const q = { ...p, turn: (p.turn + deg + 360) % 360, w: p.h, h: p.w,
-    x: cw ? H - p.y - p.h : p.y, y: cw ? p.x : W - p.x - p.w };
+  const spin = o => ({ ...o, turn: (o.turn + deg + 360) % 360, w: o.h, h: o.w,
+    x: cw ? H - o.y - o.h : o.y, y: cw ? o.x : W - o.x - o.w });
+  const q = { ...spin(p), items: p.items.map(spin) };
   if (p.kind === 'image') q.landscape = !p.landscape;
   return q;
+}
+
+/* ---------- Texte et éléments ajoutés ---------- */
+
+const FONTS = { Helvetica: 'Arial, Helvetica, sans-serif', Times: '"Times New Roman", Times, serif', Courier: '"Courier New", Courier, monospace' };
+const PDF_FONTS = {
+  Helvetica: ['Helvetica', 'Helvetica-Bold'], Times: ['Times-Roman', 'Times-Bold'], Courier: ['Courier', 'Courier-Bold'],
+};
+const LINE = 1.2, BASE = 0.93; // interligne et position de la ligne de base, en corps
+const metrics = {};
+const fontsReady = (async () => {
+  const doc = await PDFLib.PDFDocument.create();
+  for (const n of Object.values(PDF_FONTS).flat()) metrics[n] = await doc.embedFont(n);
+})();
+const fontName = it => PDF_FONTS[it.font][+it.bold];
+const cssFont = it => `${it.bold ? 'bold ' : ''}${it.size}px ${FONTS[it.font]}`;
+const textLines = it => it.text.normalize('NFC').replace(/[\u2009\u202f]/g, '\u00a0').replace(/\t/g, '    ').split(/\r?\n/);
+// Les polices standard du PDF ne couvrent que l'alphabet latin ; le reste (emoji, grec…) sera dessiné en image.
+function isLatin(it) {
+  try { textLines(it).forEach(l => metrics[fontName(it)].encodeText(l)); return true; } catch { return false; }
+}
+const ruler = document.createElement('canvas').getContext('2d');
+function lineWidth(it, line, latin) {
+  // Lettre à lettre : le PDF est écrit sans crénage.
+  if (latin) return [...line].reduce((w, ch) => w + metrics[fontName(it)].widthOfTextAtSize(ch, it.size), 0);
+  ruler.font = cssFont(it);
+  return ruler.measureText(line).width;
+}
+function measureText(it) {
+  const latin = isLatin(it), lines = textLines(it);
+  const w = Math.max(it.size / 2, ...lines.map(l => lineWidth(it, l, latin))), h = lines.length * LINE * it.size;
+  [it.w, it.h] = it.turn % 180 ? [h, w] : [w, h];
+}
+
+function drawItem(ctx, it, k) {
+  ctx.save();
+  if (it.type === 'image') {
+    if (it.multiply) ctx.globalCompositeOperation = 'multiply';
+    drawTurned(ctx, it.src.preview, it.turn, it.x * k, it.y * k, it.w * k, it.h * k, it.angle);
+  } else {
+    const [a, b] = it.turn % 180 ? [it.h, it.w] : [it.w, it.h], latin = isLatin(it);
+    ctx.scale(k, k);
+    ctx.translate(it.x + it.w / 2, it.y + it.h / 2);
+    ctx.rotate((it.turn + it.angle) * Math.PI / 180);
+    ctx.font = cssFont(it); ctx.fillStyle = it.color;
+    textLines(it).forEach((line, i) => {
+      const real = ctx.measureText(line).width;
+      if (!real) return;
+      ctx.save();
+      ctx.translate(-a / 2, -b / 2 + (i * LINE + BASE) * it.size);
+      if (latin) ctx.scale(lineWidth(it, line, true) / real, 1); // même largeur que dans le PDF, quelle que soit la police installée
+      ctx.fillText(line, 0, 0);
+      ctx.restore();
+    });
+  }
+  ctx.restore();
 }
 
 /* ---------- Modifications ---------- */
@@ -245,6 +313,7 @@ function paintNow(card) {
   c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
   drawTurned(ctx, picture(p), p.turn, p.x * k, p.y * k, p.w * k, p.h * k, p.angle);
+  for (const it of p.items) drawItem(ctx, it, k);
 }
 
 /* ---------- Affichage ---------- */
@@ -294,9 +363,11 @@ function render() {
     let li = cards.get(p.id);
     if (!li) {
       cards.set(p.id, li = makeCard(p.id));
-      li.append(p.kind === 'image'
-        ? button('Placer / redresser', 'Placer ou redresser l’image sur la page', () => openEditor(p.id), 'place')
-        : button('Redresser / recadrer', 'Redresser ou recadrer la page', () => openEditor(p.id), 'place'));
+      li.append(
+        p.kind === 'image'
+          ? button('Placer / redresser', 'Placer ou redresser l’image sur la page', () => openEditor(p.id, 'content'), 'place')
+          : button('Redresser / recadrer', 'Redresser ou recadrer la page', () => openEditor(p.id, 'content'), 'place'),
+        button('Texte / signature / image', 'Ajouter du texte, une signature ou une image sur la page', () => openEditor(p.id, 'annot'), 'place'));
     }
     if (li.page !== p) { li.page = p; watcher.unobserve(li); watcher.observe(li); }
     li.querySelector('b').textContent = i + 1;
@@ -432,6 +503,72 @@ function adjustPdfPage(page, p) {
   }
 }
 
+// Fond les champs de formulaire dans la page : sinon ils recouvriraient les éléments ajoutés.
+function flattenWidgets(page) {
+  const { PDFName, PDFArray, PDFDict, PDFNumber, PDFRawStream } = PDFLib;
+  const name = s => PDFName.of(s), annots = page.node.Annots();
+  const nums = arr => arr.asArray().map((_, i) => arr.lookup(i).asNumber());
+  const done = [];
+  for (let i = (annots?.size() ?? 0) - 1; i >= 0; i--) {
+    const an = annots.lookup(i);
+    if (!(an instanceof PDFDict) || an.lookup(name('Subtype')) !== name('Widget')) continue;
+    const flags = an.lookup(name('F'));
+    if (flags instanceof PDFNumber && flags.asNumber() & 0b100010) continue; // masqué
+    const ap = an.lookup(name('AP')), rect = an.lookup(name('Rect'));
+    let ref = ap instanceof PDFDict ? ap.get(name('N')) : undefined, form = page.doc.context.lookup(ref);
+    if (form instanceof PDFDict) { ref = form.get(an.lookup(name('AS')) ?? name('Off')); form = page.doc.context.lookup(ref); }
+    if (!(form instanceof PDFRawStream) || !(rect instanceof PDFArray)) continue;
+    const bbox = form.dict.lookup(name('BBox')), m = form.dict.lookup(name('Matrix'));
+    if (!(bbox instanceof PDFArray)) continue;
+    // Placement défini par la norme PDF : l'apparence transformée est ajustée au rectangle du champ.
+    const [a, b, c, d, e, f] = m instanceof PDFArray ? nums(m) : [1, 0, 0, 1, 0, 0], [x0, y0, x1, y1] = nums(bbox);
+    const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]);
+    const span = j => { const v = pts.map(p => p[j]); return [Math.min(...v), Math.max(...v)]; };
+    const [l, r] = span(0), [t, u] = span(1), R = nums(rect);
+    if (r === l || u === t) continue;
+    const sx = Math.abs(R[2] - R[0]) / (r - l), sy = Math.abs(R[3] - R[1]) / (u - t);
+    form.dict.set(name('Subtype'), name('Form'));
+    const key = page.node.newXObject('Champ', ref);
+    done.push([PDFLib.pushGraphicsState(),
+      PDFLib.concatTransformationMatrix(sx, 0, 0, sy, Math.min(R[0], R[2]) - l * sx, Math.min(R[1], R[3]) - t * sy),
+      PDFLib.drawObject(key), PDFLib.popGraphicsState()]);
+    annots.remove(i);
+  }
+  page.pushOperators(...done.reverse().flat());
+}
+
+// Écrit les éléments ajoutés. `box` et `R` décrivent la page : zone visible et rotation d'affichage.
+async function drawItems(page, p, box, R, embed) {
+  const [W, H] = sheetSize(p), { degrees, rgb } = PDFLib;
+  const turnBy = (x, y, t) => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
+  for (const it of p.items) {
+    const [a, b] = it.turn % 180 ? [it.h, it.w] : [it.w, it.h];
+    const deg = R - it.turn - it.angle, [cx, cy] = turnBy(it.x + it.w / 2 - W / 2, H / 2 - it.y - it.h / 2, R * Math.PI / 180);
+    // Point du repère de l'élément (centre, y vers le haut) vers celui de la page.
+    const at = (x, y) => {
+      const [u, v] = turnBy(x, y, deg * Math.PI / 180);
+      return { x: box.x + box.width / 2 + cx + u, y: box.y + box.height / 2 + cy + v, rotate: degrees(deg) };
+    };
+    if (it.type === 'text' && isLatin(it)) {
+      const font = await embed.font(fontName(it)), n = parseInt(it.color.slice(1), 16);
+      const color = rgb((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+      textLines(it).forEach((line, i) => {
+        if (line.trim()) page.drawText(line, { ...at(-a / 2, b / 2 - (i * LINE + BASE) * it.size), size: it.size, font, color });
+      });
+      continue;
+    }
+    let src = it.src;
+    if (it.type === 'text') {
+      const k = Math.min(6, 4000 / Math.max(a, b)), c = document.createElement('canvas');
+      c.width = Math.ceil(a * k); c.height = Math.ceil(b * k);
+      drawItem(c.getContext('2d'), { ...it, x: 0, y: 0, w: a, h: b, turn: 0, angle: 0 }, k);
+      src = { name: 'texte', type: 'png', bytes: await canvasBytes(c) };
+    }
+    page.drawImage(await embed.image(src), { ...at(-a / 2, -b / 2), width: a, height: b,
+      ...(it.multiply && { blendMode: PDFLib.BlendMode.Multiply }) });
+  }
+}
+
 async function buildPdf() {
   const { PDFDocument, degrees } = PDFLib;
   const out = await PDFDocument.create();
@@ -442,17 +579,28 @@ async function buildPdf() {
     const got = await out.copyPages(src.lib, idx);
     copies.set(src, new Map(idx.map((n, i) => [n, got[i]])));
   }
+  // Polices et images ne sont écrites qu'une fois, même utilisées sur plusieurs pages.
+  const cache = new Map();
+  const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
+  const embed = {
+    font: n => once(n, () => out.embedFont(n)),
+    image: src => once(src, () => (src.type === 'jpg' ? out.embedJpg(src.bytes) : out.embedPng(src.bytes))
+      .catch(() => { throw new Error(`l’image ${src.name} est endommagée`); })),
+  };
   for (const p of pages) {
     if (p.kind === 'pdf') {
       const page = out.addPage(copies.get(p.src).get(p.index));
       adjustPdfPage(page, p);
-      if (p.turn) page.setRotation(degrees((natural(p).rot + p.turn) % 360));
+      const { rot, box } = natural(p), R = (rot + p.turn) % 360;
+      if (p.turn) page.setRotation(degrees(R));
+      if (p.items.length) {
+        flattenWidgets(page);
+        await drawItems(page, p, box, R, embed);
+      }
       continue;
     }
     const [W, H] = sheetSize(p), page = out.addPage([W, H]);
-    let img;
-    try { img = await (p.src.type === 'jpg' ? out.embedJpg(p.src.bytes) : out.embedPng(p.src.bytes)); }
-    catch { throw new Error(`l’image ${p.src.name} est endommagée`); }
+    const img = await embed.image(p.src);
     // pdf-lib tourne autour du coin bas-gauche de l'image : on le déduit du centre voulu.
     const t = -(p.turn + p.angle) * Math.PI / 180, cos = Math.cos(t), sin = Math.sin(t);
     const [width, height] = p.turn % 180 ? [p.h, p.w] : [p.w, p.h];
@@ -461,6 +609,7 @@ async function buildPdf() {
       y: H - p.y - p.h / 2 - (width * sin + height * cos) / 2,
       width, height, rotate: degrees(-(p.turn + p.angle)),
     });
+    await drawItems(page, p, { x: 0, y: 0, width: W, height: H }, 0, embed);
   }
   return out.save();
 }
@@ -487,77 +636,146 @@ async function save() {
   render();
 }
 
-/* ---------- Éditeur de placement ---------- */
+/* ---------- Éditeur de page ---------- */
 
-let ed = null, edPic = null, scale = 1;
+// Deux usages : 'content' place la page ou l'image elle-même, 'annot' gère les éléments ajoutés.
+let ed = null, edPic = null, scale = 1, edMode = 'content', sel = null;
+const cur = () => edMode === 'content' ? ed : sel;
+const touched = o => { if (o === ed) ed.mode = 'free'; };
 
-function openEditor(id) {
-  ed = { ...pages.find(p => p.id === id) };
+function openEditor(id, mode) {
+  const p = pages.find(q => q.id === id);
+  ed = { ...p, items: p.items.map(it => ({ ...it })) };
+  edMode = mode; sel = null;
   $('all').checked = false;
-  const isPdf = ed.kind === 'pdf';
-  $('allRow').hidden = isPdf || pages.filter(p => p.kind === 'image').length < 2;
-  for (const el of document.querySelectorAll('.imgOnly')) el.hidden = isPdf;
-  $('edTitle').textContent = isPdf ? 'Redresser la page' : 'Placement de l’image';
+  $('edTitle').textContent = mode === 'annot' ? 'Texte, signature, image'
+    : ed.kind === 'pdf' ? 'Redresser la page' : 'Placement de l’image';
   edPic = picture(ed);
+  editorError('');
+  $('editor').classList.toggle('annot', mode === 'annot');
   $('editor').showModal();
-  if (isPdf) { // rendu plus fin que la miniature, pour juger l'inclinaison
+  if (ed.kind === 'pdf') { // rendu plus fin que la miniature
     const mine = ed;
-    queue = queue.then(() => renderPdf(mine, 1400)).then(c => { if (ed === mine) { edPic = c; drawPic(); } }, console.error);
+    queue = queue.then(() => renderPdf(mine, 1800)).then(c => { if (ed === mine) { edPic = c; drawPic(); } }, console.error);
   }
-  drawPic(); showEditor();
+  refreshEditor();
+}
+function editorError(t) { $('edError').textContent = t; $('edError').hidden = !t; }
+function refreshEditor() { showFields(); buildItems(); showEditor(); drawPic(); }
+
+function showFields() {
+  const on = new Set([edMode]);
+  if (edMode === 'content') { if (ed.kind === 'image') on.add('sheet'); }
+  else if (!sel) on.add('none');
+  else on.add('item').add(sel.type === 'text' ? 'text' : 'pic');
+  for (const el of document.querySelectorAll('#fields [data-for]')) el.hidden = !el.dataset.for.split(' ').some(t => on.has(t));
+  $('allRow').hidden = !on.has('sheet') || pages.filter(p => p.kind === 'image').length < 2;
+  if (sel?.type === 'text') {
+    $('txt').value = sel.text; $('txtFont').value = sel.font; $('txtColor').value = sel.color; $('txtBold').checked = sel.bold;
+  } else if (sel) $('multiply').checked = sel.multiply;
 }
 
+// En mode 'content' le cadre porte l'image de la page ; en mode 'annot' elle est un fond fixe.
 function drawPic() {
-  const s = edPic, c = $('pic');
-  if (!s) { c.width = c.height = 1; return; }
-  [c.width, c.height] = ed.turn % 180 ? [s.height, s.width] : [s.width, s.height];
-  drawTurned(c.getContext('2d'), s, ed.turn, 0, 0, c.width, c.height);
+  const c = $('pic'), bg = $('under');
+  c.width = c.height = bg.width = bg.height = 1;
+  if (!edPic) return;
+  if (edMode === 'content') {
+    [c.width, c.height] = ed.turn % 180 ? [edPic.height, edPic.width] : [edPic.width, edPic.height];
+    drawTurned(c.getContext('2d'), edPic, ed.turn, 0, 0, c.width, c.height);
+  } else {
+    const [W, H] = sheetSize(ed), k = scale * Math.min(3, devicePixelRatio || 1);
+    bg.width = Math.max(1, Math.round(W * k)); bg.height = Math.max(1, Math.round(H * k));
+    drawTurned(bg.getContext('2d'), edPic, ed.turn, ed.x * k, ed.y * k, ed.w * k, ed.h * k, ed.angle);
+  }
 }
 
-function showEditor() {
-  const [W, H] = sheetSize(ed), st = $('stage');
-  scale = Math.max(0.05, Math.min((st.clientWidth - 60) / W, (st.clientHeight - 60) / H));
-  const css = (el, x, y, w, h) => Object.assign(el.style,
-    { left: x * scale + 'px', top: y * scale + 'px', width: w * scale + 'px', height: h * scale + 'px' });
+const itemEls = new Map();
+function buildItems() {
+  for (const el of itemEls.values()) el.remove();
+  itemEls.clear();
+  for (const it of ed.items) {
+    const c = document.createElement('canvas');
+    c.className = 'item';
+    c.item = it;
+    itemEls.set(it, c);
+    $('grid').before(c);
+  }
+}
+
+const css = (el, x, y, w, h) => Object.assign(el.style,
+  { left: x * scale + 'px', top: y * scale + 'px', width: w * scale + 'px', height: h * scale + 'px' });
+
+function showItem(it) {
+  const c = itemEls.get(it), k = scale * Math.min(3, devicePixelRatio || 1);
+  css(c, it.x, it.y, it.w, it.h);
+  c.style.transform = `rotate(${it.angle}deg)`;
+  c.style.mixBlendMode = it.multiply ? 'multiply' : '';
+  c.width = Math.max(1, Math.min(4000, Math.ceil(it.w * k))); c.height = Math.max(1, Math.min(4000, Math.ceil(it.h * k)));
+  drawItem(c.getContext('2d'), { ...it, x: 0, y: 0, angle: 0, multiply: false }, c.width / it.w);
+}
+
+function showEditor(all = true) {
+  const [W, H] = sheetSize(ed), st = $('stage'), o = cur(), room = edMode === 'annot' ? 24 : 60;
+  scale = Math.max(0.05, Math.min((st.clientWidth - room) / W, (st.clientHeight - room) / H));
   css($('sheet'), 0, 0, W, H);
   css($('margin'), ed.margin, ed.margin, W - 2 * ed.margin, H - 2 * ed.margin);
-  css($('box'), ed.x, ed.y, ed.w, ed.h);
-  $('box').style.transform = `rotate(${ed.angle}deg)`;
-  $('angle').value = ed.angle;
-  if (document.activeElement !== $('angleNum')) $('angleNum').value = ed.angle;
+  if (all) ed.items.forEach(showItem); else if (o && o !== ed) showItem(o);
+  if (ed.kind === 'image') {
+    document.querySelector(`[name=orient][value=${ed.landscape ? 'landscape' : 'portrait'}]`).checked = true;
+    $('fmt').value = ed.fmt;
+  }
+  const set = (i, v) => { if (document.activeElement !== $(i)) $(i).value = +v.toFixed(1); };
+  set('marginMm', ed.margin / MM);
+  $('box').hidden = !o;
+  if (!o) return;
+  css($('box'), o.x, o.y, o.w, o.h);
+  $('box').style.transform = `rotate(${o.angle}deg)`;
+  $('angle').value = o.angle;
+  if (document.activeElement !== $('angleNum')) $('angleNum').value = o.angle;
   const [ox, oy] = overhang();
-  if (ed.kind === 'image') document.querySelector(`[name=orient][value=${ed.landscape ? 'landscape' : 'portrait'}]`).checked = true;
-  if (ed.kind === 'image') $('fmt').value = ed.fmt;
-  const set = (i, v) => { if (document.activeElement !== $(i)) $(i).value = +(v / MM).toFixed(1); };
-  set('marginMm', ed.margin); set('mx', ed.x - ox); set('my', ed.y - oy); set('mw', ed.w); set('mh', ed.h);
+  set('mx', (o.x - ox) / MM); set('my', (o.y - oy) / MM); set('mw', o.w / MM); set('mh', o.h / MM);
+  if (o.type === 'text') set('txtSize', o.size);
 }
 
 // Débord, de chaque côté, du contenu incliné par rapport à son cadre droit.
 function overhang() {
-  const [w, h] = extent(ed.w, ed.h, ed.angle);
-  return [(w - ed.w) / 2, (h - ed.h) / 2];
+  const o = cur(), [w, h] = extent(o.w, o.h, o.angle);
+  return [(w - o.w) / 2, (h - o.h) / 2];
 }
 function setAngle(v) {
-  ed.angle = Math.round(Math.min(45, Math.max(-45, v)) * 100) / 100;
-  if (ed.mode !== 'free') place(ed);
-  showEditor();
+  const o = cur();
+  o.angle = Math.round(Math.min(45, Math.max(-45, v)) * 100) / 100;
+  if (o === ed && ed.mode !== 'free') place(ed);
+  showEditor(false);
 }
 
 // Change la feuille. Un placement manuel garde sa taille et sa position relative.
 function changeSheet(change) {
   const [W0, H0] = sheetSize(ed), cx = (ed.x + ed.w / 2) / W0, cy = (ed.y + ed.h / 2) / H0;
   change();
+  const [W, H] = sheetSize(ed);
   if (ed.mode !== 'free') place(ed);
-  else { const [W, H] = sheetSize(ed); ed.x = cx * W - ed.w / 2; ed.y = cy * H - ed.h / 2; }
+  else { ed.x = cx * W - ed.w / 2; ed.y = cy * H - ed.h / 2; }
+  for (const it of ed.items) Object.assign(it, recenter(it, W0, H0, W, H));
   showEditor();
 }
-function setWidth(w) { ed.mode = 'free'; ed.w = Math.max(MM, w); ed.h = ed.w / ratio(ed); }
-function turnImage(deg) {
-  const cx = ed.x + ed.w / 2, cy = ed.y + ed.h / 2;
-  ed.turn = (ed.turn + deg + 360) % 360;
-  if (ed.mode !== 'free') place(ed);
-  else { [ed.w, ed.h] = [ed.h, ed.w]; ed.x = cx - ed.w / 2; ed.y = cy - ed.h / 2; }
-  drawPic(); showEditor();
+const recenter = (it, W0, H0, W, H) => ({ ...it,
+  x: (it.x + it.w / 2) / W0 * W - it.w / 2, y: (it.y + it.h / 2) / H0 * H - it.h / 2 });
+
+function setWidth(w) {
+  const o = cur(), k = Math.max(MM, w) / o.w;
+  touched(o);
+  o.w *= k; o.h *= k;
+  if (o.type === 'text') o.size *= k;
+}
+function turnContent(deg) {
+  const o = cur(), cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  o.turn = (o.turn + deg + 360) % 360;
+  if (o === ed && ed.mode !== 'free') place(ed);
+  else { [o.w, o.h] = [o.h, o.w]; o.x = cx - o.w / 2; o.y = cy - o.h / 2; }
+  if (o === ed) drawPic();
+  showEditor(false);
 }
 
 for (const r of document.getElementsByName('orient')) r.onchange = () => changeSheet(() => { ed.landscape = r.value === 'landscape'; });
@@ -565,100 +783,237 @@ $('fmt').onchange = () => changeSheet(() => { ed.fmt = $('fmt').value; });
 $('marginMm').oninput = () => changeSheet(() => { ed.margin = Math.min(60, Math.max(0, $('marginMm').valueAsNumber || 0)) * MM; });
 $('fit').onclick = () => { ed.mode = 'fit'; place(ed); showEditor(); };
 $('fill').onclick = () => { ed.mode = 'fill'; place(ed); showEditor(); };
-$('imgL').onclick = () => turnImage(-90);
-$('imgR').onclick = () => turnImage(90);
+$('imgL').onclick = () => turnContent(-90);
+$('imgR').onclick = () => turnContent(90);
 $('angle').oninput = () => setAngle($('angle').valueAsNumber);
 $('angleNum').oninput = () => { const v = $('angleNum').valueAsNumber; if (Number.isFinite(v)) setAngle(v); };
-$('angleNum').onblur = () => showEditor();
+$('angleNum').onblur = () => showEditor(false);
 $('angle0').onclick = () => setAngle(0);
 for (const [id, fn] of Object.entries({
-  mx: v => { ed.mode = 'free'; ed.x = v + overhang()[0]; }, my: v => { ed.mode = 'free'; ed.y = v + overhang()[1]; },
-  mw: v => setWidth(v), mh: v => setWidth(v * ratio(ed)),
-})) $(id).oninput = () => { const v = $(id).valueAsNumber; if (Number.isFinite(v)) { fn(v * MM); showEditor(); } };
+  mx: (v, o) => { touched(o); o.x = v + overhang()[0]; }, my: (v, o) => { touched(o); o.y = v + overhang()[1]; },
+  mw: v => setWidth(v), mh: (v, o) => setWidth(v * o.w / o.h),
+})) $(id).oninput = () => { const v = $(id).valueAsNumber; if (Number.isFinite(v)) { fn(v * MM, cur()); showEditor(false); } };
 
 [['haut', 0], ['milieu', .5], ['bas', 1]].forEach(([v, fy]) => [['gauche', 0], ['centre', .5], ['droite', 1]].forEach(([h, fx]) => {
   $('align').append(Object.assign(button('•', `${v} ${h}`, () => {
-    const [W, H] = sheetSize(ed), m = ed.margin, [ox, oy] = overhang();
-    ed.mode = 'free';
-    ed.x = m + ox + fx * (W - 2 * (m + ox) - ed.w); ed.y = m + oy + fy * (H - 2 * (m + oy) - ed.h);
-    showEditor();
+    const o = cur(), [W, H] = sheetSize(ed), m = ed.margin, [ox, oy] = overhang();
+    touched(o);
+    o.x = m + ox + fx * (W - 2 * (m + ox) - o.w); o.y = m + oy + fy * (H - 2 * (m + oy) - o.h);
+    showEditor(false);
   }), { type: 'button' }));
 }));
+
+/* Éléments ajoutés */
+
+function choose(it) { sel = it; showFields(); showEditor(false); }
+
+// Ajoute un élément au centre, légèrement décalé s'il y en a déjà.
+function addItem(it) {
+  const [W, H] = sheetSize(ed), shift = ed.items.length % 6 * 14;
+  Object.assign(it, { turn: 0, angle: 0 });
+  if (it.type === 'text') measureText(it);
+  it.x = (W - it.w) / 2 + shift; it.y = (H - it.h) / 2 + shift;
+  ed.items.push(it);
+  sel = it;
+  refreshEditor();
+}
+function addPicture(src, share, multiply = false) {
+  const [W, H] = sheetSize(ed), w = Math.min(W * share, H * share * src.w / src.h);
+  addItem({ type: 'image', src, multiply, w, h: w * src.h / src.w });
+}
+function removeItem() {
+  ed.items = ed.items.filter(it => it !== sel);
+  sel = null;
+  refreshEditor();
+}
+function editText(change) {
+  change();
+  measureText(sel);
+  showEditor(false);
+}
+
+$('addText').onclick = async () => {
+  await fontsReady;
+  addItem({ type: 'text', text: 'Texte', font: 'Helvetica', bold: false, color: '#000000', size: Math.max(6, Math.round(sheetSize(ed)[0] / 595 * 16)) });
+  $('txt').focus(); $('txt').select();
+};
+$('addImage').onclick = () => $('itemFile').click();
+$('itemFile').onchange = async () => {
+  const f = $('itemFile').files[0], page = ed;
+  $('itemFile').value = '';
+  if (!f) return;
+  editorError('');
+  try {
+    const bytes = new Uint8Array(await f.arrayBuffer()), type = sniff(bytes);
+    if (type === 'pdf') throw new Error('choisissez une image, pas un PDF.');
+    const src = await readImage(f, bytes, type);
+    if (ed === page && $('editor').open) addPicture(src, 0.4);
+  } catch (e) { editorError(`${f.name} : ${e.message}`); }
+};
+$('delItem').onclick = removeItem;
+$('txt').oninput = () => editText(() => { sel.text = $('txt').value; });
+$('txtFont').onchange = () => editText(() => { sel.font = $('txtFont').value; });
+$('txtBold').onchange = () => editText(() => { sel.bold = $('txtBold').checked; });
+$('txtColor').oninput = () => editText(() => { sel.color = $('txtColor').value; });
+$('txtSize').oninput = () => { const v = $('txtSize').valueAsNumber; if (v >= 1 && v <= 500) editText(() => { sel.size = v; }); };
+$('multiply').onchange = () => { sel.multiply = $('multiply').checked; showEditor(false); };
+
+/* Signature dessinée */
+
+let strokes = [], stroke = null, lastSign = null, penWidth = 3;
+const inkColor = () => document.querySelector('[name=ink]:checked').value;
+
+function drawStrokes(ctx) {
+  ctx.strokeStyle = ctx.fillStyle = inkColor();
+  ctx.lineWidth = penWidth; ctx.lineCap = ctx.lineJoin = 'round';
+  for (const s of strokes) {
+    ctx.beginPath();
+    if (s.length === 1) { ctx.arc(s[0][0], s[0][1], 2, 0, 7); ctx.fill(); continue; }
+    ctx.moveTo(...s[0]);
+    for (let i = 1; i < s.length - 1; i++) // courbe passant par les milieux : trait lissé
+      ctx.quadraticCurveTo(...s[i], (s[i][0] + s[i + 1][0]) / 2, (s[i][1] + s[i + 1][1]) / 2);
+    ctx.lineTo(...s.at(-1));
+    ctx.stroke();
+  }
+}
+function showPad() {
+  const c = $('pad'), k = devicePixelRatio || 1;
+  c.width = c.clientWidth * k; c.height = c.clientHeight * k;
+  const ctx = c.getContext('2d');
+  ctx.scale(k, k);
+  drawStrokes(ctx);
+  $('signOk').disabled = $('signClear').disabled = !strokes.length;
+}
+$('addSign').onclick = () => {
+  strokes = []; stroke = null;
+  $('signAgain').hidden = !lastSign;
+  $('signer').showModal();
+  penWidth = Math.max(3, $('pad').clientWidth / 130);
+  showPad();
+};
+$('pad').onpointerdown = e => {
+  if (e.button || stroke) return;
+  e.preventDefault();
+  $('pad').setPointerCapture(e.pointerId);
+  stroke = { id: e.pointerId, pts: [[e.offsetX, e.offsetY]] };
+  strokes.push(stroke.pts);
+  showPad();
+};
+$('pad').onpointermove = e => {
+  if (stroke?.id !== e.pointerId) return;
+  const r = $('pad').getBoundingClientRect(), list = e.getCoalescedEvents?.() ?? [];
+  for (const m of list.length ? list : [e]) stroke.pts.push([m.clientX - r.left - $('pad').clientLeft, m.clientY - r.top - $('pad').clientTop]);
+  showPad();
+};
+$('pad').onpointerup = $('pad').onpointercancel = e => { if (stroke?.id === e.pointerId) stroke = null; };
+for (const r of document.getElementsByName('ink')) r.onchange = showPad;
+$('signClear').onclick = () => { strokes = []; showPad(); };
+$('signCancel').onclick = () => $('signer').close();
+$('signAgain').onclick = () => { $('signer').close(); addPicture(lastSign, 0.3); };
+$('signOk').onclick = async () => {
+  // Recadre au plus près du tracé, en haute définition et sur fond transparent.
+  const xs = strokes.flat().map(p => p[0]), ys = strokes.flat().map(p => p[1]), m = penWidth, k = 4;
+  const x = Math.min(...xs) - m, y = Math.min(...ys) - m;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil((Math.max(...xs) + m - x) * k); c.height = Math.ceil((Math.max(...ys) + m - y) * k);
+  const ctx = c.getContext('2d');
+  ctx.scale(k, k); ctx.translate(-x, -y);
+  drawStrokes(ctx);
+  $('signer').close();
+  lastSign = { name: 'signature', type: 'png', bytes: await canvasBytes(c), w: c.width, h: c.height, preview: c };
+  addPicture(lastSign, 0.3);
+};
+
+/* Souris, doigts, clavier */
 
 // Pincer avec deux doigts, n'importe où sur la zone d'aperçu, redimensionne autour du centre.
 const touches = new Map();
 let pinch = null;
 const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+function aroundCenter(o, w) {
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  setWidth(w);
+  o.x = cx - o.w / 2; o.y = cy - o.h / 2;
+}
 $('stage').addEventListener('pointerdown', e => {
   if (e.isPrimary) touches.clear();
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (touches.size !== 2) return;
+  if (touches.size !== 2 || !cur()) return;
   $('box').onpointermove = null;
-  pinch = { d: Math.max(1, spread()), w: ed.w };
+  pinch = { d: Math.max(1, spread()), w: cur().w };
 }, true);
 window.addEventListener('pointermove', e => {
   if (!touches.has(e.pointerId)) return;
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (!pinch || touches.size !== 2) return;
-  const cx = ed.x + ed.w / 2, cy = ed.y + ed.h / 2;
-  setWidth(pinch.w * spread() / pinch.d);
-  ed.x = cx - ed.w / 2; ed.y = cy - ed.h / 2;
-  showEditor();
+  if (!pinch || touches.size !== 2 || !cur()) return;
+  aroundCenter(cur(), pinch.w * spread() / pinch.d);
+  showEditor(false);
 });
 for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => { touches.delete(e.pointerId); pinch = null; });
 
-$('box').onpointerdown = e => {
-  if (e.button || pinch) return;
+$('stage').onpointerdown = e => {
+  if (e.button || pinch || touches.size > 1) return;
+  const box = $('box');
+  if (!box.contains(e.target)) {
+    if (edMode === 'content') return;
+    choose(e.target.item ?? null);
+    if (!sel) return;
+  }
   e.preventDefault();
-  const box = $('box'), corner = e.target.dataset.c, s = { ...ed }, r = ratio(ed);
+  const o = cur(), corner = e.target.dataset.c, s = { ...o }, r = o.w / o.h;
   box.focus({ preventScroll: true });
   box.setPointerCapture(e.pointerId);
   box.onpointermove = m => {
     const dx = (m.clientX - e.clientX) / scale, dy = (m.clientY - e.clientY) / scale;
     if (!dx && !dy) return;
-    ed.mode = 'free';
+    touched(o);
     if (corner) {
       const left = corner[1] === 'w', top = corner[0] === 'n';
-      const t = ed.angle * Math.PI / 180, c = Math.cos(t), n = Math.sin(t);
+      const t = o.angle * Math.PI / 180, c = Math.cos(t), n = Math.sin(t);
       const lx = dx * c + dy * n, ly = dy * c - dx * n; // déplacement dans le repère incliné
       const gw = left ? -lx : lx, gh = (top ? -ly : ly) * r;
       setWidth(s.w + (Math.abs(gw) > Math.abs(gh) ? gw : gh));
       // Le coin opposé reste fixe : le centre avance de la moitié de l'agrandissement.
-      const mx = (left ? -1 : 1) * (ed.w - s.w) / 2, my = (top ? -1 : 1) * (ed.h - s.h) / 2;
-      ed.x = s.x + s.w / 2 + mx * c - my * n - ed.w / 2;
-      ed.y = s.y + s.h / 2 + mx * n + my * c - ed.h / 2;
+      const mx = (left ? -1 : 1) * (o.w - s.w) / 2, my = (top ? -1 : 1) * (o.h - s.h) / 2;
+      o.x = s.x + s.w / 2 + mx * c - my * n - o.w / 2;
+      o.y = s.y + s.h / 2 + mx * n + my * c - o.h / 2;
     } else {
       const [W, H] = sheetSize(ed), g = 6 / scale;
       // Aimantation au centre, aux marges et aux bords.
       const snap = (v, size, full) => [(full - size) / 2, ed.margin, full - ed.margin - size, 0, full - size]
         .find(t => Math.abs(t - v) < g) ?? v;
       const [ox, oy] = overhang();
-      ed.x = snap(s.x + dx - ox, s.w + 2 * ox, W) + ox; ed.y = snap(s.y + dy - oy, s.h + 2 * oy, H) + oy;
+      o.x = snap(s.x + dx - ox, s.w + 2 * ox, W) + ox; o.y = snap(s.y + dy - oy, s.h + 2 * oy, H) + oy;
     }
-    showEditor();
+    showEditor(false);
   };
   box.onpointerup = box.onpointercancel = () => { box.onpointermove = null; };
 };
 $('box').onkeydown = e => {
-  const d = (e.shiftKey ? 10 : 1) * MM;
+  const d = (e.shiftKey ? 10 : 1) * MM, o = cur();
   const mv = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
-  if (mv) { ed.mode = 'free'; ed.x += mv[0]; ed.y += mv[1]; }
-  else if (e.key === '+' || e.key === '-') {
-    const cx = ed.x + ed.w / 2, cy = ed.y + ed.h / 2;
-    setWidth(ed.w * (e.key === '+' ? 1.05 : 1 / 1.05));
-    ed.x = cx - ed.w / 2; ed.y = cy - ed.h / 2;
-  } else return;
+  if (mv) { touched(o); o.x += mv[0]; o.y += mv[1]; }
+  else if (e.key === '+' || e.key === '-') aroundCenter(o, o.w * (e.key === '+' ? 1.05 : 1 / 1.05));
+  else if (e.key === 'Delete' && o !== ed) { e.preventDefault(); removeItem(); return; }
+  else return;
   e.preventDefault();
-  showEditor();
+  showEditor(false);
 };
 $('panel').onsubmit = e => e.preventDefault(); // Entrée dans un champ ne ferme pas la fenêtre
 $('cancel').onclick = () => $('editor').close();
+$('editor').onclose = () => { ed = sel = null; };
 $('ok').onclick = () => {
-  const { id, fmt, landscape, margin } = ed, done = ed, all = $('all').checked;
+  const { id, fmt, landscape, margin } = ed, all = $('all').checked && edMode === 'content';
+  const done = { ...ed, items: ed.items.filter(it => it.type !== 'text' || it.text.trim()) };
   $('editor').close();
   commit(() => {
-    pages = pages.map(p => p.id === id ? done
-      : all && p.kind === 'image' ? place({ ...p, fmt, landscape, margin, mode: p.mode === 'fill' ? 'fill' : 'fit' }) : p);
+    pages = pages.map(p => {
+      if (p.id === id) return done;
+      if (!all || p.kind !== 'image') return p;
+      const q = place({ ...p, fmt, landscape, margin, mode: p.mode === 'fill' ? 'fill' : 'fit' });
+      q.items = p.items.map(it => recenter(it, ...sheetSize(p), ...sheetSize(q)));
+      return q;
+    });
   });
 };
 
@@ -677,6 +1032,6 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if (e.key === 'Delete' && selected.size) remove(selected);
 });
-window.addEventListener('resize', () => { if ($('editor').open) showEditor(); });
+window.addEventListener('resize', () => { if ($('editor').open) { showEditor(); drawPic(); } if ($('signer').open) showPad(); });
 window.addEventListener('beforeunload', e => { if (dirty && pages.length) e.preventDefault(); });
 render();

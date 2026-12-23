@@ -20,12 +20,15 @@ Dans tous les cas, les documents sont traités sur le téléphone et rien n'est 
 - **Réordonner** : glisser les pages, ou boutons ← →.
 - **Redresser / recadrer** : angle au dixième de degré (±45°) pour une image ou une page PDF, avec grille de repère. « Remplir la page » supprime les coins blancs, « Ajuster à la page » garde tout le contenu.
 - **Placer / redresser** (images) : portrait ou paysage, format (A4, A3, A5, Letter), marge, taille et position à la souris ou en millimètres.
+- **Texte / signature / image** : pose des éléments sur n'importe quelle page. Texte (police, taille, couleur, gras), signature dessinée à la souris ou au doigt, image avec option « fond blanc transparent ». Chaque élément se déplace, se redimensionne et se tourne.
 - **Annuler** : bouton ou Ctrl+Z.
 
 ## Limites
 
 - Les PDF protégés (mot de passe ou restrictions) sont refusés.
 - Les signets et les champs de formulaire modifiables ne sont pas conservés à l'export.
+- La signature est une image posée sur la page, pas une signature électronique certifiée.
+- Le texte déjà présent dans le PDF ne peut pas être modifié.
 
 ## Développement
 

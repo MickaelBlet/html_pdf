@@ -11,7 +11,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button, select, input:not([type=radio], [type=checkbox]) {
   min-height: 36px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
 }
@@ -52,16 +52,23 @@ body.dropping #empty, body.dropping main { background: color-mix(in srgb, var(--
 .cap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
 .acts { display: flex; gap: 4px; }
 .acts button { flex: 1; padding: 2px 0; min-width: 0; }
-.place { margin-top: 4px; }
+.place { margin-top: 4px; white-space: normal; line-height: 1.25; }
 
-dialog { width: min(1100px, 96vw); max-width: none; height: min(780px, 95vh); max-height: none; padding: 0;
+#editor { width: min(1100px, 96vw); max-width: none; height: min(780px, 95vh); max-height: none; padding: 0;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); }
+dialog { color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 .ed { display: grid; grid-template-columns: 1fr 330px; height: 100%; }
 #stage { touch-action: none; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; min-width: 0; min-height: 0; background: var(--bg); }
 #sheet { position: relative; flex: none; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / .35); }
 /* Voile tout ce qui dépasse de la feuille, donc absent du PDF. */
 #sheet::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: 0 0 0 3000px color-mix(in srgb, var(--bg) 75%, transparent); }
+#under { position: absolute; inset: 0; width: 100%; height: 100%; }
+.annot #pic, .annot #margin { display: none; }
+.item { position: absolute; }
+#editor:not(.annot) .item { pointer-events: none; }
+.annot .item { cursor: move; }
+.annot #box { z-index: 2; }
 #margin { position: absolute; border: 1px dashed #9aa5ac; pointer-events: none; }
 /* Repères droits, affichés pendant le réglage de l'angle. */
 #grid { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: none;
@@ -97,6 +104,19 @@ legend { padding: 0 0 4px; }
 .seg input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 #align { display: grid; grid-template-columns: repeat(3, 32px); gap: 4px; }
 #align button { min-height: 28px; padding: 0; }
+.adds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.adds button { padding: 5px 4px; }
+.stack { display: grid; gap: 8px; }
+.hint { margin: 0; color: var(--soft); }
+#edError { margin: 0; color: var(--bad); }
+textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; background: var(--bg); color: var(--ink); font-size: 16px; }
+#panel #txtColor { padding: 3px; }
+#signer { width: min(620px, 96vw); padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+#signer[open] { display: grid; gap: 12px; }
+#signer h2 { margin: 0; font-size: 18px; }
+#pad { width: 100%; height: min(260px, 45vh); background: #fff; border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
+.inks { display: flex; gap: 18px; align-items: center; }
+.inks button { margin-left: auto; }
 .check { display: flex; gap: 8px; align-items: flex-start; }
 .foot { padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 /* Doigt : zones de contact plus grandes ; 16px évite le zoom automatique d'iOS dans les champs. */
@@ -132,8 +152,7 @@ legend { padding: 0 0 4px; }
   .thumb { height: 200px; padding: 6px; }
   .acts { flex-wrap: wrap; }
   .acts button { flex: 1 0 30%; }
-  .place { white-space: normal; }
-  dialog { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  #editor { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
   .ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: 42% minmax(0, 1fr); }
   #fields { padding: 14px; }
   #panel h2 { display: none; }
@@ -141,6 +160,6 @@ legend { padding: 0 0 4px; }
 /* Téléphone couché : aperçu et réglages côte à côte. */
 @media (max-height: 500px) and (orientation: landscape) {
   .bar { position: static; }
-  dialog { width: 100vw; height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+  #editor { width: 100vw; height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
   .ed { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); }
 }
