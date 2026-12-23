@@ -12,7 +12,7 @@ Everything runs in the browser. Your files are never uploaded.
 
 Download `index.html` and open it in a recent browser (double-click). This single file contains everything (styles, scripts, libraries), so there is nothing to install and it works offline.
 
-The interface is in French; the button names are given below with their meaning.
+The interface is in English by default. French, German, Spanish, Italian, Portuguese and Dutch can be chosen from the list at the top of the page.
 
 ### On a phone
 
@@ -25,15 +25,15 @@ Either way, documents are processed on the phone and nothing is sent.
 
 | Action | Button | Details |
 | --- | --- | --- |
-| Add files | **Ajouter PDF / images** | Several files at once, or drag and drop. Dropping between two pages inserts them there. |
+| Add files | **Add PDF / images** | Several files at once, or drag and drop. Dropping between two pages inserts them there. |
 | Rotate by 90° | **⟲** **⟳** | One page, the selected pages, or the whole document when nothing is selected. |
 | Reorder | **←** **→** | Or drag the pages. |
-| Delete | **✕**, **Supprimer** | One page, or the selected pages. |
-| Straighten / crop a PDF page | **Redresser / recadrer** | Angle from −45° to +45° in 0.1° steps, with a guide grid. |
-| Place an image on its page | **Placer / redresser** | Portrait or landscape, A4, A3, A5 or Letter, margin, angle, size and position. |
-| Add elements to a page | **Texte / signature / image** | Move, resize, rotate and edit them again later. |
-| Undo | **Annuler** | Or Ctrl+Z. |
-| Export | **Télécharger le PDF** | Downloads the result under the name in the **Nom** field. |
+| Delete | **✕**, **Delete** | One page, or the selected pages. |
+| Straighten / crop a PDF page | **Straighten / crop** | Angle from −45° to +45° in 0.1° steps, with a guide grid. |
+| Place an image on its page | **Place / straighten** | Portrait or landscape, A4, A3, A5 or Letter, margin, angle, size and position. |
+| Add elements to a page | **Text / signature / image** | Move, resize, rotate and edit them again later. |
+| Undo | **Undo** | Or Ctrl+Z. |
+| Export | **Download PDF** | Downloads the result under the name in the **Name** field. |
 
 | Straighten a scan | Add text and a signature |
 | --- | --- |
@@ -57,11 +57,14 @@ The sources are in `src/`. `index.html` at the root is generated, so do not edit
 python3 build.py
 ```
 
+To add a language, add its code and name to `LANGS` in `src/i18n.js`, then one translation to every row of `TEXTS`.
+
 | File | Role |
 | --- | --- |
 | `src/index.html` | Page structure |
 | `src/style.css` | Styles, including the phone layout |
 | `src/app.js` | Application code |
+| `src/i18n.js` | Interface texts in every language |
 | `src/vendor/` | Bundled libraries and their licences |
 | `docs/` | User guide and screenshots |
 | `build.py` | Inlines everything into `index.html` |

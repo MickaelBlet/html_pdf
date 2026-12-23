@@ -56,12 +56,12 @@ async function loadPdf(bytes, name) {
   try {
     lib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
   } catch (e) {
-    if (/encrypted/i.test(e.message)) throw new Error('PDF protégé : retirez d’abord sa protection.');
-    throw new Error('PDF illisible ou endommagé.');
+    if (/encrypted/i.test(e.message)) throw new Error(t('protected PDF. Remove its protection first.'));
+    throw new Error(t('unreadable or damaged PDF.'));
   }
   // isEvalSupported:false neutralises CVE-2024-4367 (code execution from a malicious font).
   const view = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise
-    .catch(() => { throw new Error('PDF illisible ou endommagé.'); });
+    .catch(() => { throw new Error(t('unreadable or damaged PDF.')); });
   const src = { name, lib, view, thumbs: [], sizes: lib.getPages().map(pageSize) };
   return lib.getPageIndices().map(index => ({
     ...place({ id: nextId++, kind: 'pdf', src, index, margin: 0, mode: 'fit', turn: 0, angle: 0, items: [] }), mode: 'free' }));
@@ -82,16 +82,16 @@ function pageSize(page) {
 
 const canvasBytes = async (c, mime = 'image/png') => {
   const blob = await new Promise(r => c.toBlob(r, mime, 0.95));
-  if (!blob) throw new Error('image trop grande.');
+  if (!blob) throw new Error(t('image too large.'));
   return new Uint8Array(await blob.arrayBuffer());
 };
 
 async function readImage(file, bytes, type) {
   const img = new Image();
   img.src = URL.createObjectURL(file);
-  try { await img.decode(); } catch { throw new Error('format non pris en charge par ce navigateur.'); }
+  try { await img.decode(); } catch { throw new Error(t('format not supported by this browser.')); }
   const w = img.naturalWidth, h = img.naturalHeight;
-  if (!w || !h) throw new Error('image sans dimensions.');
+  if (!w || !h) throw new Error(t('image without dimensions.'));
   if (type === 'other' || (type === 'jpg' && exifOrientation(bytes) !== 1)) {
     const c = document.createElement('canvas');
     const f = Math.min(1, Math.sqrt(16e6 / (w * h))); // beyond this, canvases stay blank on iPhone
@@ -121,16 +121,16 @@ async function addFiles(files, at = pages.length) {
   const errors = [], added = [];
   busy++;
   for (const f of files) {
-    status(`Lecture de ${f.name}…`);
+    status(t('Reading {name}…', { name: f.name }));
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const type = sniff(bytes);
       added.push(...await (type === 'pdf' ? loadPdf(bytes, f.name) : loadImage(f, bytes, type)));
-    } catch (e) { errors.push(`${f.name} : ${e.message}`); }
+    } catch (e) { errors.push(`${f.name}: ${e.message}`); }
   }
   busy--;
   if (added.length) {
-    if (!pages.length && !history.length) $('name').value = added[0].src.name.replace(/\.[^.]+$/, '') + '-modifié';
+    if (!pages.length && !history.length) $('name').value = added[0].src.name.replace(/\.[^.]+$/, '') + t('-edited');
     commit(() => pages.splice(at, 0, ...added));
   } else render();
   showErrors(errors);
@@ -286,7 +286,7 @@ function paint(card) {
   if (p.kind === 'pdf' && !p.src.thumbs[p.index]) {
     queue = queue.then(() => renderPdfThumb(p)).then(() => paintNow(card), e => {
       console.error(e);
-      card.querySelector('.cap span').textContent = 'Aperçu indisponible';
+      card.querySelector('.cap span').textContent = t('Preview unavailable');
     });
   } else paintNow(card);
 }
@@ -338,11 +338,11 @@ function makeCard(id) {
   acts.className = 'acts';
   const at = () => pages.findIndex(p => p.id === id), one = new Set([id]);
   acts.append(
-    button('←', 'Avancer la page', () => at() > 0 && move(one, at() - 1)),
-    button('⟲', 'Pivoter à gauche', () => rotate(one, -90)),
-    button('⟳', 'Pivoter à droite', () => rotate(one, 90)),
-    button('✕', 'Supprimer la page', () => remove(one)),
-    button('→', 'Reculer la page', () => at() < pages.length - 1 && move(one, at() + 2)));
+    button('←', t('Move page earlier'), () => at() > 0 && move(one, at() - 1)),
+    button('⟲', t('Rotate 90° left'), () => rotate(one, -90)),
+    button('⟳', t('Rotate 90° right'), () => rotate(one, 90)),
+    button('✕', t('Delete page'), () => remove(one)),
+    button('→', t('Move page later'), () => at() < pages.length - 1 && move(one, at() + 2)));
   li.append(thumb, cap, acts);
   li.ondragstart = e => {
     dragging = selected.has(id) ? new Set(selected) : one;
@@ -365,18 +365,18 @@ function render() {
       cards.set(p.id, li = makeCard(p.id));
       li.append(
         p.kind === 'image'
-          ? button('Placer / redresser', 'Placer ou redresser l’image sur la page', () => openEditor(p.id, 'content'), 'place')
-          : button('Redresser / recadrer', 'Redresser ou recadrer la page', () => openEditor(p.id, 'content'), 'place'),
-        button('Texte / signature / image', 'Ajouter du texte, une signature ou une image sur la page', () => openEditor(p.id, 'annot'), 'place'));
+          ? button(t('Place / straighten'), t('Place or straighten the image on the page'), () => openEditor(p.id, 'content'), 'place')
+          : button(t('Straighten / crop'), t('Straighten or crop the page'), () => openEditor(p.id, 'content'), 'place'),
+        button(t('Text / signature / image'), t('Add text, a signature or an image to the page'), () => openEditor(p.id, 'annot'), 'place'));
     }
     if (li.page !== p) { li.page = p; watcher.unobserve(li); watcher.observe(li); }
     li.querySelector('b').textContent = i + 1;
     const cap = li.querySelector('.cap span');
-    cap.textContent = cap.title = p.src.name + (p.kind === 'pdf' ? ` (p. ${p.index + 1})` : '');
+    cap.textContent = cap.title = p.src.name + (p.kind === 'pdf' ? ` ${t('(p. {n})', { n: p.index + 1 })}` : '');
     const on = selected.has(p.id), thumb = li.querySelector('.thumb');
     li.dataset.sel = on;
-    thumb.title = 'Cliquer pour sélectionner, glisser pour déplacer';
-    thumb.setAttribute('aria-label', `Sélectionner la page ${i + 1}`);
+    thumb.title = t('Click to select, drag to move');
+    thumb.setAttribute('aria-label', t('Select page {n}', { n: i + 1 }));
     thumb.setAttribute('aria-pressed', on);
     return li;
   });
@@ -389,11 +389,11 @@ function render() {
   $('save').disabled = !n || busy > 0;
   $('del').disabled = !s;
   $('undo').disabled = !history.length;
-  $('selAll').textContent = n && s === n ? 'Tout décocher' : 'Tout cocher';
+  $('selAll').textContent = n && s === n ? t('Select none') : t('Select all');
   if (busy) return;
-  status(!n ? '' : `${n} page${n > 1 ? 's' : ''}. ` + (s
-    ? `${s} sélectionnée${s > 1 ? 's' : ''}.`
-    : 'Sans sélection, la rotation s’applique à toutes les pages.'));
+  status(!n ? '' : `${n > 1 ? t('{n} pages.', { n }) : t('1 page.')} ` + (s
+    ? s > 1 ? t('{n} selected.', { n: s }) : t('1 selected.')
+    : t('With nothing selected, rotation applies to all pages.')));
 }
 
 function select(id, range) {
@@ -562,7 +562,7 @@ async function drawItems(page, p, box, R, embed) {
       const k = Math.min(6, 4000 / Math.max(a, b)), c = document.createElement('canvas');
       c.width = Math.ceil(a * k); c.height = Math.ceil(b * k);
       drawItem(c.getContext('2d'), { ...it, x: 0, y: 0, w: a, h: b, turn: 0, angle: 0 }, k);
-      src = { name: 'texte', type: 'png', bytes: await canvasBytes(c) };
+      src = { name: 'text', type: 'png', bytes: await canvasBytes(c) };
     }
     page.drawImage(await embed.image(src), { ...at(-a / 2, -b / 2), width: a, height: b,
       ...(it.multiply && { blendMode: PDFLib.BlendMode.Multiply }) });
@@ -585,7 +585,7 @@ async function buildPdf() {
   const embed = {
     font: n => once(n, () => out.embedFont(n)),
     image: src => once(src, () => (src.type === 'jpg' ? out.embedJpg(src.bytes) : out.embedPng(src.bytes))
-      .catch(() => { throw new Error(`l’image ${src.name} est endommagée`); })),
+      .catch(() => { throw new Error(t('the image {name} is damaged', { name: src.name })); })),
   };
   for (const p of pages) {
     if (p.kind === 'pdf') {
@@ -617,7 +617,7 @@ async function buildPdf() {
 async function save() {
   busy++;
   $('save').disabled = true;
-  status('Création du PDF…');
+  status(t('Creating the PDF…'));
   showErrors([]);
   const snapshot = pages;
   try {
@@ -630,7 +630,7 @@ async function save() {
     if (pages === snapshot) dirty = false;
   } catch (e) {
     console.error(e);
-    showErrors([`Le PDF n’a pas pu être créé : ${e.message}`]);
+    showErrors([t('The PDF could not be created: {error}', { error: e.message })]);
   }
   busy--;
   render();
@@ -648,8 +648,8 @@ function openEditor(id, mode) {
   ed = { ...p, items: p.items.map(it => ({ ...it })) };
   edMode = mode; sel = null;
   $('all').checked = false;
-  $('edTitle').textContent = mode === 'annot' ? 'Texte, signature, image'
-    : ed.kind === 'pdf' ? 'Redresser la page' : 'Placement de l’image';
+  $('edTitle').textContent = mode === 'annot' ? t('Text, signature, image')
+    : ed.kind === 'pdf' ? t('Straighten page') : t('Image placement');
   edPic = picture(ed);
   editorError('');
   $('editor').classList.toggle('annot', mode === 'annot');
@@ -794,14 +794,14 @@ for (const [id, fn] of Object.entries({
   mw: v => setWidth(v), mh: (v, o) => setWidth(v * o.w / o.h),
 })) $(id).oninput = () => { const v = $(id).valueAsNumber; if (Number.isFinite(v)) { fn(v * MM, cur()); showEditor(false); } };
 
-[['haut', 0], ['milieu', .5], ['bas', 1]].forEach(([v, fy]) => [['gauche', 0], ['centre', .5], ['droite', 1]].forEach(([h, fx]) => {
-  $('align').append(Object.assign(button('•', `${v} ${h}`, () => {
+const buildAlign = () => { $('align').replaceChildren(); [['top', 0], ['middle', .5], ['bottom', 1]].forEach(([v, fy]) => [['left', 0], ['centre', .5], ['right', 1]].forEach(([h, fx]) => {
+  $('align').append(Object.assign(button('•', `${t(v)}, ${t(h)}`, () => {
     const o = cur(), [W, H] = sheetSize(ed), m = ed.margin, [ox, oy] = overhang();
     touched(o);
     o.x = m + ox + fx * (W - 2 * (m + ox) - o.w); o.y = m + oy + fy * (H - 2 * (m + oy) - o.h);
     showEditor(false);
   }), { type: 'button' }));
-}));
+})); };
 
 /* Added elements */
 
@@ -834,7 +834,8 @@ function editText(change) {
 
 $('addText').onclick = async () => {
   await fontsReady;
-  addItem({ type: 'text', text: 'Texte', font: 'Helvetica', bold: false, color: '#000000', size: Math.max(6, Math.round(sheetSize(ed)[0] / 595 * 16)) });
+  if (!ed) return; // closed in the meantime
+  addItem({ type: 'text', text: t('Text'), font: 'Helvetica', bold: false, color: '#000000', size: Math.max(6, Math.round(sheetSize(ed)[0] / 595 * 16)) });
   $('txt').focus(); $('txt').select();
 };
 $('addImage').onclick = () => $('itemFile').click();
@@ -845,10 +846,10 @@ $('itemFile').onchange = async () => {
   editorError('');
   try {
     const bytes = new Uint8Array(await f.arrayBuffer()), type = sniff(bytes);
-    if (type === 'pdf') throw new Error('choisissez une image, pas un PDF.');
+    if (type === 'pdf') throw new Error(t('choose an image, not a PDF.'));
     const src = await readImage(f, bytes, type);
     if (ed === page && $('editor').open) addPicture(src, 0.4);
-  } catch (e) { editorError(`${f.name} : ${e.message}`); }
+  } catch (e) { editorError(`${f.name}: ${e.message}`); }
 };
 $('delItem').onclick = removeItem;
 $('txt').oninput = () => editText(() => { sel.text = $('txt').value; });
@@ -1001,7 +1002,7 @@ $('box').onkeydown = e => {
 };
 $('panel').onsubmit = e => e.preventDefault(); // Enter in a field must not close the dialog
 $('cancel').onclick = () => $('editor').close();
-$('editor').onclose = () => { ed = sel = null; };
+$('editor').onclose = () => { if (!$('editor').open) ed = sel = null; };
 $('ok').onclick = () => {
   const { id, fmt, landscape, margin } = ed, all = $('all').checked && edMode === 'content';
   const done = { ...ed, items: ed.items.filter(it => it.type !== 'text' || it.text.trim()) };
@@ -1028,10 +1029,28 @@ $('selAll').onclick = () => { selected = selected.size === pages.length ? new Se
 $('undo').onclick = undo;
 $('save').onclick = save;
 document.addEventListener('keydown', e => {
-  if ($('editor').open || e.target.matches('input')) return;
+  if ($('editor').open || e.target.matches('input, select')) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if (e.key === 'Delete' && selected.size) remove(selected);
 });
 window.addEventListener('resize', () => { if ($('editor').open) { showEditor(); drawPic(); } if ($('signer').open) showPad(); });
 window.addEventListener('beforeunload', e => { if (dirty && pages.length) e.preventDefault(); });
-render();
+
+/* ---------- Language ---------- */
+
+function setLang(code) {
+  lang = code;
+  translatePage();
+  buildAlign();
+  for (const li of cards.values()) watcher.unobserve(li);
+  cards.clear(); // page cards are rebuilt with the new labels
+  render();
+}
+collectTexts();
+$('lang').append(...Object.entries(LANGS).map(([code, name]) => new Option(name, code, false, code === lang)));
+$('lang').onchange = () => {
+  showErrors([]); // earlier messages are in the previous language
+  setLang($('lang').value);
+  try { localStorage.setItem('html_pdf.lang', lang); } catch { /* not remembered */ }
+};
+setLang(lang);

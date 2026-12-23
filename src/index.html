@@ -1,28 +1,29 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- No network request is possible: files never leave the device. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'">
-<title>Éditeur PDF local</title>
+<title>Local PDF editor</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="bar">
-  <h1>Éditeur PDF</h1>
-  <button id="add" class="primary">Ajouter PDF / images</button>
+  <h1>PDF editor</h1>
+  <button id="add" class="primary">Add PDF / images</button>
   <input id="files" type="file" multiple hidden accept="application/pdf,.pdf,image/*">
   <div class="group" id="tools">
-    <button id="rotL" title="Pivoter de 90° à gauche">⟲ Gauche</button>
-    <button id="rotR" title="Pivoter de 90° à droite">⟳ Droite</button>
-    <button id="del">Supprimer</button>
-    <button id="selAll">Tout cocher</button>
-    <button id="undo" title="Ctrl+Z">Annuler</button>
+    <button id="rotL" title="Rotate 90° left">⟲ Left</button>
+    <button id="rotR" title="Rotate 90° right">⟳ Right</button>
+    <button id="del">Delete</button>
+    <button id="selAll">Select all</button>
+    <button id="undo" title="Ctrl+Z">Undo</button>
   </div>
   <div class="group end">
-    <label class="name">Nom <input id="name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
-    <button id="save" class="primary">Télécharger le PDF</button>
+    <select id="lang" aria-label="Language"></select>
+    <label class="name">Name <input id="name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
+    <button id="save" class="primary">Download PDF</button>
   </div>
 </header>
 <p id="status" role="status"></p>
@@ -30,10 +31,10 @@
 
 <main>
   <button id="empty">
-    <strong>Déposez ici des PDF ou des images</strong>
-    <span>ou cliquez pour les choisir. Tout reste sur votre ordinateur.</span>
+    <strong>Drop PDFs or images here</strong>
+    <span>or click to choose them. Everything stays on your device.</span>
   </button>
-  <ol id="pages" aria-label="Pages du document"></ol>
+  <ol id="pages" aria-label="Document pages"></ol>
 </main>
 
 <dialog id="editor" aria-labelledby="edTitle">
@@ -41,7 +42,7 @@
     <div id="stage"><div id="sheet">
       <canvas id="under"></canvas>
       <div id="margin"></div>
-      <div id="box" tabindex="0" role="group" aria-label="Contenu : flèches pour déplacer, plus et moins pour redimensionner">
+      <div id="box" tabindex="0" role="group" aria-label="Content: arrow keys to move, plus and minus to resize">
         <canvas id="pic"></canvas>
         <i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i>
       </div>
@@ -49,86 +50,87 @@
     </div></div>
     <form id="panel" method="dialog">
       <div id="fields">
-      <h2 id="edTitle">Placement de l'image</h2>
+      <h2 id="edTitle">Image placement</h2>
       <p id="edError" role="alert" hidden></p>
       <div data-for="annot" class="adds">
-        <button type="button" id="addText">+ Texte</button>
+        <button type="button" id="addText">+ Text</button>
         <button type="button" id="addSign">+ Signature</button>
         <button type="button" id="addImage">+ Image</button>
         <input id="itemFile" type="file" accept="image/*" hidden>
       </div>
-      <p data-for="none" class="hint">Ajoutez un élément, puis glissez-le sur la page. Touchez un élément pour le modifier.</p>
+      <p data-for="none" class="hint">Add an element, then drag it on the page. Tap an element to edit it.</p>
       <div data-for="text" class="stack">
-        <label>Texte <textarea id="txt" rows="3"></textarea></label>
+        <label>Text <textarea id="txt" rows="3"></textarea></label>
         <div class="two">
-          <label>Police <select id="txtFont"><option value="Helvetica">Sans empattement</option><option value="Times">Avec empattement</option><option value="Courier">Machine à écrire</option></select></label>
-          <label>Taille (pt) <input id="txtSize" type="number" min="1" max="500" step="any"></label>
-          <label>Couleur <input id="txtColor" type="color"></label>
-          <label class="check"><input id="txtBold" type="checkbox"> Gras</label>
+          <label>Font <select id="txtFont"><option value="Helvetica">Sans serif</option><option value="Times">Serif</option><option value="Courier">Monospaced</option></select></label>
+          <label>Size (pt) <input id="txtSize" type="number" min="1" max="500" step="any"></label>
+          <label>Colour <input id="txtColor" type="color"></label>
+          <label class="check"><input id="txtBold" type="checkbox"> Bold</label>
         </div>
       </div>
-      <label data-for="pic" class="check"><input id="multiply" type="checkbox"> Fond blanc transparent (signature scannée, tampon)</label>
-      <button data-for="item" type="button" id="delItem">Supprimer cet élément</button>
-      <fieldset class="seg" data-for="sheet"><legend>Orientation de la page</legend>
+      <label data-for="pic" class="check"><input id="multiply" type="checkbox"> Transparent white background (scanned signature, stamp)</label>
+      <button data-for="item" type="button" id="delItem">Delete this element</button>
+      <fieldset class="seg" data-for="sheet"><legend>Page orientation</legend>
         <label><input type="radio" name="orient" value="portrait"><span>Portrait</span></label>
-        <label><input type="radio" name="orient" value="landscape"><span>Paysage</span></label>
+        <label><input type="radio" name="orient" value="landscape"><span>Landscape</span></label>
       </fieldset>
       <div class="two" data-for="sheet">
         <label>Format <select id="fmt"><option>A4</option><option>A3</option><option>A5</option><option>Letter</option></select></label>
-        <label>Marge (mm) <input id="marginMm" type="number" min="0" max="60" step="1"></label>
+        <label>Margin (mm) <input id="marginMm" type="number" min="0" max="60" step="1"></label>
       </div>
-      <fieldset id="tilt" data-for="content item"><legend>Redressement (degrés)</legend>
-        <input id="angle" type="range" min="-45" max="45" step="0.1" aria-label="Angle de redressement">
+      <fieldset id="tilt" data-for="content item"><legend>Straighten (degrees)</legend>
+        <input id="angle" type="range" min="-45" max="45" step="0.1" aria-label="Straightening angle">
         <div class="two">
-          <input id="angleNum" type="number" min="-45" max="45" step="0.1" aria-label="Angle exact en degrés">
-          <button type="button" id="angle0">Remettre à 0°</button>
+          <input id="angleNum" type="number" min="-45" max="45" step="0.1" aria-label="Exact angle in degrees">
+          <button type="button" id="angle0">Reset to 0°</button>
         </div>
       </fieldset>
-      <fieldset data-for="content"><legend>Taille</legend><div class="two">
-        <button type="button" id="fit" title="Tout le contenu reste visible">Ajuster à la page</button>
-        <button type="button" id="fill" title="Aucun coin blanc, les bords sont coupés">Remplir la page</button>
+      <fieldset data-for="content"><legend>Size</legend><div class="two">
+        <button type="button" id="fit" title="All the content stays visible">Fit to page</button>
+        <button type="button" id="fill" title="No white corners, the edges are cropped">Fill page</button>
       </div></fieldset>
       <div class="two" data-for="content item">
         <fieldset><legend>Position</legend><div id="align"></div></fieldset>
-        <fieldset data-for="sheet item"><legend>Quart de tour</legend>
-          <button type="button" id="imgL">⟲ Pivoter</button>
-          <button type="button" id="imgR">⟳ Pivoter</button>
+        <fieldset data-for="sheet item"><legend>Quarter turn</legend>
+          <button type="button" id="imgL">⟲ Rotate</button>
+          <button type="button" id="imgR">⟳ Rotate</button>
         </fieldset>
       </div>
-      <fieldset data-for="content item"><legend>Valeurs exactes (mm)</legend><div class="two">
-        <label>Gauche <input id="mx" type="number" step="any"></label>
-        <label>Haut <input id="my" type="number" step="any"></label>
-        <label>Largeur <input id="mw" type="number" min="1" step="any"></label>
-        <label>Hauteur <input id="mh" type="number" min="1" step="any"></label>
+      <fieldset data-for="content item"><legend>Exact values (mm)</legend><div class="two">
+        <label>Left <input id="mx" type="number" step="any"></label>
+        <label>Top <input id="my" type="number" step="any"></label>
+        <label>Width <input id="mw" type="number" min="1" step="any"></label>
+        <label>Height <input id="mh" type="number" min="1" step="any"></label>
       </div></fieldset>
-      <label class="check" id="allRow"><input type="checkbox" id="all"> Même format, orientation et marge pour toutes les images</label>
+      <label class="check" id="allRow"><input type="checkbox" id="all"> Same format, orientation and margin for all images</label>
       </div>
       <div class="two foot">
-        <button type="button" id="cancel">Annuler</button>
-        <button type="button" id="ok" class="primary">Appliquer</button>
+        <button type="button" id="cancel">Cancel</button>
+        <button type="button" id="ok" class="primary">Apply</button>
       </div>
     </form>
   </div>
 </dialog>
 
 <dialog id="signer" aria-labelledby="signTitle">
-  <h2 id="signTitle">Dessinez votre signature</h2>
-  <canvas id="pad" aria-label="Zone de signature"></canvas>
+  <h2 id="signTitle">Draw your signature</h2>
+  <canvas id="pad" aria-label="Signature area"></canvas>
   <div class="inks">
-    <label><input type="radio" name="ink" value="#10131a" checked> Noir</label>
-    <label><input type="radio" name="ink" value="#14399a"> Bleu</label>
-    <button type="button" id="signClear">Effacer</button>
+    <label><input type="radio" name="ink" value="#10131a" checked> Black</label>
+    <label><input type="radio" name="ink" value="#14399a"> Blue</label>
+    <button type="button" id="signClear">Clear</button>
   </div>
-  <button type="button" id="signAgain">Reprendre la signature précédente</button>
+  <button type="button" id="signAgain">Use previous signature</button>
   <div class="two">
-    <button type="button" id="signCancel">Annuler</button>
-    <button type="button" id="signOk" class="primary">Placer sur la page</button>
+    <button type="button" id="signCancel">Cancel</button>
+    <button type="button" id="signOk" class="primary">Place on page</button>
   </div>
 </dialog>
 
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/pdf.worker.min.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
