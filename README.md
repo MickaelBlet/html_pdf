@@ -4,6 +4,10 @@ A local web page for editing PDFs: rotate and straighten pages, merge PDFs and i
 
 Everything runs in the browser. Your files are never uploaded.
 
+![Main screen showing the pages of a document](docs/images/overview.png)
+
+**[Read the user guide](docs/user-guide.md)** for every feature, step by step, with screenshots.
+
 ## Getting started
 
 Download `index.html` and open it in a recent browser (double-click). This single file contains everything (styles, scripts, libraries), so there is nothing to install and it works offline.
@@ -27,35 +31,22 @@ Either way, documents are processed on the phone and nothing is sent.
 | Delete | **✕**, **Supprimer** | One page, or the selected pages. |
 | Straighten / crop a PDF page | **Redresser / recadrer** | Angle from −45° to +45° in 0.1° steps, with a guide grid. |
 | Place an image on its page | **Placer / redresser** | Portrait or landscape, A4, A3, A5 or Letter, margin, angle, size and position. |
-| Add elements to a page | **Texte / signature / image** | See below. |
+| Add elements to a page | **Texte / signature / image** | Move, resize, rotate and edit them again later. |
 | Undo | **Annuler** | Or Ctrl+Z. |
 | Export | **Télécharger le PDF** | Downloads the result under the name in the **Nom** field. |
 
-When straightening or placing, **Remplir la page** fills the page and leaves no white corners, while **Ajuster à la page** keeps all the content visible.
-
-### Text, signatures and images
-
-- **Text**: font, size, colour and bold. It stays selectable in the exported PDF, except for text with emoji or non-Latin characters, which is exported as an image.
-- **Signature**: drawn with a mouse or finger, in black or blue. It can be reused on other pages until the tool is closed.
-- **Image**: the **Fond blanc transparent** option makes a white background see-through, which suits scanned signatures and stamps.
-
-Elements can be moved, resized, rotated and edited again later. In the editor:
-
-| Input | Effect |
+| Straighten a scan | Add text and a signature |
 | --- | --- |
-| Drag / drag a corner | Move / resize |
-| Two-finger pinch | Resize |
-| Arrow keys (with Shift) | Move by 1 mm (10 mm) |
-| `+` / `-` | Resize |
-| Delete | Remove the element |
+| [![Straightening editor](docs/images/straighten.png)](docs/user-guide.md#straighten-or-crop-a-pdf-page) | [![Text and signature editor](docs/images/annotate.png)](docs/user-guide.md#add-text-a-signature-or-an-image) |
 
-The keyboard shortcuts apply when the frame around the element has focus: click the element first.
+The numbered markers in the screenshots are explained in the guide.
 
 ## Limitations
 
 - Protected PDFs (password or restrictions) are rejected.
 - Bookmarks are lost on export, and form fields are no longer editable.
 - Text already in the PDF cannot be edited.
+- Cropping hides content but does not erase it from the file.
 - A signature is a picture placed on the page, not a certified electronic signature.
 
 ## Development
@@ -72,6 +63,7 @@ python3 build.py
 | `src/style.css` | Styles, including the phone layout |
 | `src/app.js` | Application code |
 | `src/vendor/` | Bundled libraries and their licences |
+| `docs/` | User guide and screenshots |
 | `build.py` | Inlines everything into `index.html` |
 
 ### Bundled libraries
