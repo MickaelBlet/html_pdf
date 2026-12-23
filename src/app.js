@@ -5,9 +5,10 @@ const FORMATS = { A4: [595.28, 841.89], A3: [841.89, 1190.55], A5: [419.53, 595.
 const THUMB = 400; // plus grand côté des miniatures, en pixels
 
 // Une page est un objet simple ; les fichiers lourds sont dans `src`, partagé et jamais modifié.
-//  PDF   : { id, kind:'pdf', src, index, rot }
-//  image : { id, kind:'image', src, fmt, landscape, margin, mode, turn, x, y, w, h }
-//          (x, y = coin haut-gauche, en points ; turn = rotation horaire de l'image)
+//  { id, kind:'pdf'|'image', src, margin, mode, turn, angle, x, y, w, h }
+//    + index pour un PDF ; + fmt, landscape pour une image
+//  x, y, w, h : cadre du contenu sur la feuille affichée, en points, depuis le coin haut-gauche.
+//  turn : quarts de tour horaires. angle : redressement fin (degrés, horaire) autour du centre du cadre.
 let pages = [];
 let selected = new Set();
 let history = [];
@@ -59,8 +60,22 @@ async function loadPdf(bytes, name) {
   // isEvalSupported:false neutralise CVE-2024-4367 (code exécuté depuis une police piégée).
   const view = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise
     .catch(() => { throw new Error('PDF illisible ou endommagé.'); });
-  const src = { name, lib, view, thumbs: [] };
-  return lib.getPageIndices().map(index => ({ id: nextId++, kind: 'pdf', src, index, rot: 0 }));
+  const src = { name, lib, view, thumbs: [], sizes: lib.getPages().map(pageSize) };
+  return lib.getPageIndices().map(index => ({
+    ...place({ id: nextId++, kind: 'pdf', src, index, margin: 0, mode: 'fit', turn: 0, angle: 0 }), mode: 'free' }));
+}
+
+// Zone visible d'une page (CropBox limitée à la MediaBox) et sa taille une fois affichée.
+function pageSize(page) {
+  let box = { x: 0, y: 0, width: 612, height: 792 };
+  try {
+    const m = page.getMediaBox(), c = page.getCropBox();
+    const x = Math.max(m.x, c.x), y = Math.max(m.y, c.y);
+    const width = Math.min(m.x + m.width, c.x + c.width) - x, height = Math.min(m.y + m.height, c.y + c.height) - y;
+    box = width > 0 && height > 0 ? { x, y, width, height } : m;
+  } catch { /* boîtes absentes : format par défaut, comme PDF.js */ }
+  const rot = ((page.getRotation().angle % 360) + 360) % 360;
+  return { box, rot, w: rot % 180 ? box.height : box.width, h: rot % 180 ? box.width : box.height };
 }
 
 async function loadImage(file, bytes, type) {
@@ -71,8 +86,9 @@ async function loadImage(file, bytes, type) {
   if (!w || !h) throw new Error('image sans dimensions.');
   if (type === 'other' || (type === 'jpg' && exifOrientation(bytes) !== 1)) {
     const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    const f = Math.min(1, Math.sqrt(16e6 / (w * h))); // au-delà, les canvas restent vides sur iPhone
+    c.width = Math.max(1, Math.floor(w * f)); c.height = Math.max(1, Math.floor(h * f));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const mime = type === 'jpg' ? 'image/jpeg' : 'image/png';
     const blob = await new Promise(r => c.toBlob(r, mime, 0.95));
     if (!blob) throw new Error('image trop grande.');
@@ -86,7 +102,7 @@ async function loadImage(file, bytes, type) {
   preview.getContext('2d').drawImage(img, 0, 0, preview.width, preview.height);
   URL.revokeObjectURL(img.src);
   const src = { name: file.name, bytes, type, w, h, preview };
-  return [place({ id: nextId++, kind: 'image', src, fmt: 'A4', landscape: w > h, margin: 10 * MM, mode: 'fit', turn: 0 })];
+  return [place({ id: nextId++, kind: 'image', src, fmt: 'A4', landscape: w > h, margin: 10 * MM, mode: 'fit', turn: 0, angle: 0 })];
 }
 
 async function addFiles(files, at = pages.length) {
@@ -112,41 +128,57 @@ async function addFiles(files, at = pages.length) {
 
 /* ---------- Géométrie des pages image ---------- */
 
+const natural = p => p.kind === 'pdf' ? p.src.sizes[p.index] : p.src;
 function sheetSize(p) {
+  if (p.kind === 'pdf') {
+    const { w, h } = natural(p);
+    return p.turn % 180 ? [h, w] : [w, h];
+  }
   const [a, b] = FORMATS[p.fmt];
   return p.landscape ? [b, a] : [a, b];
 }
-const ratio = p => p.turn % 180 ? p.src.h / p.src.w : p.src.w / p.src.h;
+function ratio(p) {
+  const { w, h } = natural(p);
+  return p.turn % 180 ? h / w : w / h;
+}
+// Encombrement d'un cadre w × h incliné de `angle`.
+function extent(w, h, angle) {
+  const c = Math.abs(Math.cos(angle * Math.PI / 180)), s = Math.abs(Math.sin(angle * Math.PI / 180));
+  return [w * c + h * s, w * s + h * c];
+}
 
-// Calcule la taille selon le mode, puis centre l'image.
+// Calcule la taille selon le mode, puis centre le contenu.
 function place(p) {
   const [W, H] = sheetSize(p), r = ratio(p);
-  if (p.mode === 'fill') {
-    p.w = Math.max(W, H * r);
-  } else {
+  if (p.mode === 'fill') { // aucun coin blanc : le cadre incliné couvre la feuille
+    const [w, h] = extent(W, H, p.angle);
+    p.w = Math.max(w, h * r);
+  } else { // rien de coupé : le cadre incliné tient dans les marges
     p.mode = 'fit';
-    p.w = Math.min(W - 2 * p.margin, (H - 2 * p.margin) * r);
+    const [w, h] = extent(1, 1 / r, p.angle);
+    p.w = Math.min((W - 2 * p.margin) / w, (H - 2 * p.margin) / h);
   }
   p.h = p.w / r;
   p.x = (W - p.w) / 2; p.y = (H - p.h) / 2;
   return p;
 }
 
-function drawTurned(ctx, source, turn, x, y, w, h) {
+function drawTurned(ctx, source, turn, x, y, w, h, angle = 0) {
   ctx.save();
   ctx.translate(x + w / 2, y + h / 2);
-  ctx.rotate(turn * Math.PI / 180);
+  ctx.rotate((turn + angle) * Math.PI / 180);
   const [a, b] = turn % 180 ? [h, w] : [w, h];
   ctx.drawImage(source, -a / 2, -b / 2, a, b);
   ctx.restore();
 }
 
+// Tourne la feuille avec son contenu : le placement suit.
 function rotatePage(p, deg) {
-  if (p.kind === 'pdf') return { ...p, rot: (p.rot + deg + 360) % 360 };
-  // On tourne la feuille avec son contenu : l'orientation change et le placement suit.
   const [W, H] = sheetSize(p), cw = deg === 90;
-  return { ...p, landscape: !p.landscape, turn: (p.turn + deg + 360) % 360, w: p.h, h: p.w,
+  const q = { ...p, turn: (p.turn + deg + 360) % 360, w: p.h, h: p.w,
     x: cw ? H - p.y - p.h : p.y, y: cw ? p.x : W - p.x - p.w };
+  if (p.kind === 'image') q.landscape = !p.landscape;
+  return q;
 }
 
 /* ---------- Modifications ---------- */
@@ -191,31 +223,28 @@ function paint(card) {
   } else paintNow(card);
 }
 
-async function renderPdfThumb(p) {
-  if (p.src.thumbs[p.index]) return;
+async function renderPdf(p, size) {
   const page = await p.src.view.getPage(p.index + 1);
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: THUMB / Math.max(base.width, base.height) });
+  const viewport = page.getViewport({ scale: size / Math.max(base.width, base.height) });
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(viewport.width)); c.height = Math.max(1, Math.round(viewport.height));
   await page.render({ canvasContext: c.getContext('2d'), viewport }).promise;
   page.cleanup();
-  p.src.thumbs[p.index] = c;
+  return c;
+}
+async function renderPdfThumb(p) {
+  p.src.thumbs[p.index] ??= await renderPdf(p, THUMB);
 }
 
+const picture = p => p.kind === 'pdf' ? p.src.thumbs[p.index] : p.src.preview;
 function paintNow(card) {
   const p = card.page, c = card.querySelector('canvas'), ctx = c.getContext('2d');
-  if (p.kind === 'pdf') {
-    const t = p.src.thumbs[p.index];
-    if (!t) return;
-    [c.width, c.height] = p.rot % 180 ? [t.height, t.width] : [t.width, t.height];
-    drawTurned(ctx, t, p.rot, 0, 0, c.width, c.height);
-  } else {
-    const [W, H] = sheetSize(p), k = THUMB / Math.max(W, H);
-    c.width = Math.round(W * k); c.height = Math.round(H * k);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    drawTurned(ctx, p.src.preview, p.turn, p.x * k, p.y * k, p.w * k, p.h * k);
-  }
+  if (!picture(p)) return;
+  const [W, H] = sheetSize(p), k = THUMB / Math.max(W, H);
+  c.width = Math.max(1, Math.round(W * k)); c.height = Math.max(1, Math.round(H * k));
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  drawTurned(ctx, picture(p), p.turn, p.x * k, p.y * k, p.w * k, p.h * k, p.angle);
 }
 
 /* ---------- Affichage ---------- */
@@ -265,7 +294,9 @@ function render() {
     let li = cards.get(p.id);
     if (!li) {
       cards.set(p.id, li = makeCard(p.id));
-      if (p.kind === 'image') li.append(button('Placer l’image', 'Placer l’image sur la page', () => openEditor(p.id), 'place'));
+      li.append(p.kind === 'image'
+        ? button('Placer / redresser', 'Placer ou redresser l’image sur la page', () => openEditor(p.id), 'place')
+        : button('Redresser / recadrer', 'Redresser ou recadrer la page', () => openEditor(p.id), 'place'));
     }
     if (li.page !== p) { li.page = p; watcher.unobserve(li); watcher.observe(li); }
     li.querySelector('b').textContent = i + 1;
@@ -287,7 +318,7 @@ function render() {
   $('save').disabled = !n || busy > 0;
   $('del').disabled = !s;
   $('undo').disabled = !history.length;
-  $('selAll').textContent = n && s === n ? 'Tout désélectionner' : 'Tout sélectionner';
+  $('selAll').textContent = n && s === n ? 'Tout décocher' : 'Tout cocher';
   if (busy) return;
   status(!n ? '' : `${n} page${n > 1 ? 's' : ''}. ` + (s
     ? `${s} sélectionnée${s > 1 ? 's' : ''}.`
@@ -346,6 +377,61 @@ document.addEventListener('drop', e => {
 
 /* ---------- Export ---------- */
 
+// Applique le redressement d'une page PDF en gardant son texte, ses liens et ses annotations.
+function adjustPdfPage(page, p) {
+  const { PDFName, PDFArray, PDFDict, PDFRawStream } = PDFLib;
+  const [W, H] = sheetSize(p), { box, rot } = natural(p), ctx = page.doc.context;
+  const dx = p.x + p.w / 2 - W / 2, dy = p.y + p.h / 2 - H / 2, k = p.w / W;
+  if (!p.angle && Math.abs(dx) < .01 && Math.abs(dy) < .01 && Math.abs(k - 1) < 1e-4) return;
+
+  // Matrice dans le repère de la page (axe y vers le haut, avant /Rotate).
+  const t = -p.angle * Math.PI / 180, R = (rot + p.turn) * Math.PI / 180;
+  const a = k * Math.cos(t), b = k * Math.sin(t);
+  const ux = box.x + box.width / 2, uy = box.y + box.height / 2;
+  const e = ux + dx * Math.cos(R) + dy * Math.sin(R) - (a * ux - b * uy);
+  const f = uy + dx * Math.sin(R) - dy * Math.cos(R) - (b * ux + a * uy);
+  const n = v => v.toFixed(6);
+  // Le rectangle de découpe évite de révéler ce qui était hors de la page d'origine.
+  const start = `q ${[a, b, -b, a, e, f].map(n).join(' ')} cm ${[box.x, box.y, box.width, box.height].map(n).join(' ')} re W n\n`;
+  page.node.normalize();
+  page.node.wrapContentStreams(ctx.register(ctx.flateStream(start)), ctx.register(ctx.flateStream('\nQ')));
+
+  const name = s => PDFName.of(s);
+  const nums = arr => arr.asArray().map((_, i) => arr.lookup(i).asNumber());
+  const map = v => v.flatMap((_, i) => i % 2 ? [] : [a * v[i] - b * v[i + 1] + e, b * v[i] + a * v[i + 1] + f]);
+  // Copie d'une apparence (elle peut être partagée entre pages), avec sa matrice inclinée.
+  const tilt = form => {
+    const dict = form.dict.clone(ctx), m = dict.lookupMaybe(name('Matrix'), PDFArray);
+    const [A, B, C, D, E, F] = m ? nums(m) : [1, 0, 0, 1, 0, 0];
+    dict.set(name('Matrix'), ctx.obj([a * A - b * B, b * A + a * B, a * C - b * D, b * C + a * D, a * E - b * F, b * E + a * F]));
+    return ctx.register(PDFRawStream.of(dict, form.contents));
+  };
+  const annots = page.node.Annots();
+  for (let i = 0; annots && i < annots.size(); i++) {
+    const an = annots.lookup(i);
+    if (!(an instanceof PDFDict)) continue;
+    const rect = an.lookupMaybe(name('Rect'), PDFArray), quads = an.lookupMaybe(name('QuadPoints'), PDFArray);
+    if (!rect) continue;
+    const [x0, y0, x1, y1] = nums(rect), q = map([x0, y0, x1, y0, x1, y1, x0, y1]);
+    const xs = q.filter((_, j) => j % 2 === 0), ys = q.filter((_, j) => j % 2);
+    an.set(name('Rect'), ctx.obj([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]));
+    if (quads) an.set(name('QuadPoints'), ctx.obj(map(nums(quads))));
+    const ap = an.lookup(name('AP'));
+    if (!(ap instanceof PDFDict)) continue;
+    const newAp = ap.clone(ctx);
+    for (const [key] of ap.entries()) {
+      const v = ap.lookup(key);
+      if (v instanceof PDFRawStream) newAp.set(key, tilt(v));
+      else if (v instanceof PDFDict) { // un état par apparence (cases à cocher)
+        const states = v.clone(ctx);
+        for (const [s] of v.entries()) if (v.lookup(s) instanceof PDFRawStream) states.set(s, tilt(v.lookup(s)));
+        newAp.set(key, states);
+      }
+    }
+    an.set(name('AP'), newAp);
+  }
+}
+
 async function buildPdf() {
   const { PDFDocument, degrees } = PDFLib;
   const out = await PDFDocument.create();
@@ -359,20 +445,21 @@ async function buildPdf() {
   for (const p of pages) {
     if (p.kind === 'pdf') {
       const page = out.addPage(copies.get(p.src).get(p.index));
-      if (p.rot) page.setRotation(degrees((((page.getRotation().angle + p.rot) % 360) + 360) % 360));
+      adjustPdfPage(page, p);
+      if (p.turn) page.setRotation(degrees((natural(p).rot + p.turn) % 360));
       continue;
     }
     const [W, H] = sheetSize(p), page = out.addPage([W, H]);
     let img;
     try { img = await (p.src.type === 'jpg' ? out.embedJpg(p.src.bytes) : out.embedPng(p.src.bytes)); }
     catch { throw new Error(`l’image ${p.src.name} est endommagée`); }
-    // pdf-lib tourne autour du coin bas-gauche de l'image : on déplace ce coin selon l'angle.
-    const bottom = H - p.y - p.h, side = p.turn % 180 !== 0;
+    // pdf-lib tourne autour du coin bas-gauche de l'image : on le déduit du centre voulu.
+    const t = -(p.turn + p.angle) * Math.PI / 180, cos = Math.cos(t), sin = Math.sin(t);
+    const [width, height] = p.turn % 180 ? [p.h, p.w] : [p.w, p.h];
     page.drawImage(img, {
-      x: p.turn >= 180 ? p.x + p.w : p.x,
-      y: p.turn === 90 || p.turn === 180 ? bottom + p.h : bottom,
-      width: side ? p.h : p.w, height: side ? p.w : p.h,
-      rotate: degrees(-p.turn),
+      x: p.x + p.w / 2 - (width * cos - height * sin) / 2,
+      y: H - p.y - p.h / 2 - (width * sin + height * cos) / 2,
+      width, height, rotate: degrees(-(p.turn + p.angle)),
     });
   }
   return out.save();
@@ -402,18 +489,27 @@ async function save() {
 
 /* ---------- Éditeur de placement ---------- */
 
-let ed = null, scale = 1;
+let ed = null, edPic = null, scale = 1;
 
 function openEditor(id) {
   ed = { ...pages.find(p => p.id === id) };
   $('all').checked = false;
-  $('allRow').hidden = pages.filter(p => p.kind === 'image').length < 2;
+  const isPdf = ed.kind === 'pdf';
+  $('allRow').hidden = isPdf || pages.filter(p => p.kind === 'image').length < 2;
+  for (const el of document.querySelectorAll('.imgOnly')) el.hidden = isPdf;
+  $('edTitle').textContent = isPdf ? 'Redresser la page' : 'Placement de l’image';
+  edPic = picture(ed);
   $('editor').showModal();
+  if (isPdf) { // rendu plus fin que la miniature, pour juger l'inclinaison
+    const mine = ed;
+    queue = queue.then(() => renderPdf(mine, 1400)).then(c => { if (ed === mine) { edPic = c; drawPic(); } }, console.error);
+  }
   drawPic(); showEditor();
 }
 
 function drawPic() {
-  const s = ed.src.preview, c = $('pic');
+  const s = edPic, c = $('pic');
+  if (!s) { c.width = c.height = 1; return; }
   [c.width, c.height] = ed.turn % 180 ? [s.height, s.width] : [s.width, s.height];
   drawTurned(c.getContext('2d'), s, ed.turn, 0, 0, c.width, c.height);
 }
@@ -426,10 +522,25 @@ function showEditor() {
   css($('sheet'), 0, 0, W, H);
   css($('margin'), ed.margin, ed.margin, W - 2 * ed.margin, H - 2 * ed.margin);
   css($('box'), ed.x, ed.y, ed.w, ed.h);
-  document.querySelector(`[name=orient][value=${ed.landscape ? 'landscape' : 'portrait'}]`).checked = true;
-  $('fmt').value = ed.fmt;
+  $('box').style.transform = `rotate(${ed.angle}deg)`;
+  $('angle').value = ed.angle;
+  if (document.activeElement !== $('angleNum')) $('angleNum').value = ed.angle;
+  const [ox, oy] = overhang();
+  if (ed.kind === 'image') document.querySelector(`[name=orient][value=${ed.landscape ? 'landscape' : 'portrait'}]`).checked = true;
+  if (ed.kind === 'image') $('fmt').value = ed.fmt;
   const set = (i, v) => { if (document.activeElement !== $(i)) $(i).value = +(v / MM).toFixed(1); };
-  set('marginMm', ed.margin); set('mx', ed.x); set('my', ed.y); set('mw', ed.w); set('mh', ed.h);
+  set('marginMm', ed.margin); set('mx', ed.x - ox); set('my', ed.y - oy); set('mw', ed.w); set('mh', ed.h);
+}
+
+// Débord, de chaque côté, du contenu incliné par rapport à son cadre droit.
+function overhang() {
+  const [w, h] = extent(ed.w, ed.h, ed.angle);
+  return [(w - ed.w) / 2, (h - ed.h) / 2];
+}
+function setAngle(v) {
+  ed.angle = Math.round(Math.min(45, Math.max(-45, v)) * 100) / 100;
+  if (ed.mode !== 'free') place(ed);
+  showEditor();
 }
 
 // Change la feuille. Un placement manuel garde sa taille et sa position relative.
@@ -456,22 +567,48 @@ $('fit').onclick = () => { ed.mode = 'fit'; place(ed); showEditor(); };
 $('fill').onclick = () => { ed.mode = 'fill'; place(ed); showEditor(); };
 $('imgL').onclick = () => turnImage(-90);
 $('imgR').onclick = () => turnImage(90);
+$('angle').oninput = () => setAngle($('angle').valueAsNumber);
+$('angleNum').oninput = () => { const v = $('angleNum').valueAsNumber; if (Number.isFinite(v)) setAngle(v); };
+$('angleNum').onblur = () => showEditor();
+$('angle0').onclick = () => setAngle(0);
 for (const [id, fn] of Object.entries({
-  mx: v => { ed.mode = 'free'; ed.x = v; }, my: v => { ed.mode = 'free'; ed.y = v; },
+  mx: v => { ed.mode = 'free'; ed.x = v + overhang()[0]; }, my: v => { ed.mode = 'free'; ed.y = v + overhang()[1]; },
   mw: v => setWidth(v), mh: v => setWidth(v * ratio(ed)),
 })) $(id).oninput = () => { const v = $(id).valueAsNumber; if (Number.isFinite(v)) { fn(v * MM); showEditor(); } };
 
 [['haut', 0], ['milieu', .5], ['bas', 1]].forEach(([v, fy]) => [['gauche', 0], ['centre', .5], ['droite', 1]].forEach(([h, fx]) => {
   $('align').append(Object.assign(button('•', `${v} ${h}`, () => {
-    const [W, H] = sheetSize(ed), m = ed.margin;
+    const [W, H] = sheetSize(ed), m = ed.margin, [ox, oy] = overhang();
     ed.mode = 'free';
-    ed.x = m + fx * (W - 2 * m - ed.w); ed.y = m + fy * (H - 2 * m - ed.h);
+    ed.x = m + ox + fx * (W - 2 * (m + ox) - ed.w); ed.y = m + oy + fy * (H - 2 * (m + oy) - ed.h);
     showEditor();
   }), { type: 'button' }));
 }));
 
+// Pincer avec deux doigts, n'importe où sur la zone d'aperçu, redimensionne autour du centre.
+const touches = new Map();
+let pinch = null;
+const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+$('stage').addEventListener('pointerdown', e => {
+  if (e.isPrimary) touches.clear();
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size !== 2) return;
+  $('box').onpointermove = null;
+  pinch = { d: Math.max(1, spread()), w: ed.w };
+}, true);
+window.addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!pinch || touches.size !== 2) return;
+  const cx = ed.x + ed.w / 2, cy = ed.y + ed.h / 2;
+  setWidth(pinch.w * spread() / pinch.d);
+  ed.x = cx - ed.w / 2; ed.y = cy - ed.h / 2;
+  showEditor();
+});
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => { touches.delete(e.pointerId); pinch = null; });
+
 $('box').onpointerdown = e => {
-  if (e.button) return;
+  if (e.button || pinch) return;
   e.preventDefault();
   const box = $('box'), corner = e.target.dataset.c, s = { ...ed }, r = ratio(ed);
   box.focus({ preventScroll: true });
@@ -482,16 +619,21 @@ $('box').onpointerdown = e => {
     ed.mode = 'free';
     if (corner) {
       const left = corner[1] === 'w', top = corner[0] === 'n';
-      const gw = left ? -dx : dx, gh = (top ? -dy : dy) * r;
+      const t = ed.angle * Math.PI / 180, c = Math.cos(t), n = Math.sin(t);
+      const lx = dx * c + dy * n, ly = dy * c - dx * n; // déplacement dans le repère incliné
+      const gw = left ? -lx : lx, gh = (top ? -ly : ly) * r;
       setWidth(s.w + (Math.abs(gw) > Math.abs(gh) ? gw : gh));
-      ed.x = left ? s.x + s.w - ed.w : s.x;
-      ed.y = top ? s.y + s.h - ed.h : s.y;
+      // Le coin opposé reste fixe : le centre avance de la moitié de l'agrandissement.
+      const mx = (left ? -1 : 1) * (ed.w - s.w) / 2, my = (top ? -1 : 1) * (ed.h - s.h) / 2;
+      ed.x = s.x + s.w / 2 + mx * c - my * n - ed.w / 2;
+      ed.y = s.y + s.h / 2 + mx * n + my * c - ed.h / 2;
     } else {
       const [W, H] = sheetSize(ed), g = 6 / scale;
       // Aimantation au centre, aux marges et aux bords.
       const snap = (v, size, full) => [(full - size) / 2, ed.margin, full - ed.margin - size, 0, full - size]
         .find(t => Math.abs(t - v) < g) ?? v;
-      ed.x = snap(s.x + dx, s.w, W); ed.y = snap(s.y + dy, s.h, H);
+      const [ox, oy] = overhang();
+      ed.x = snap(s.x + dx - ox, s.w + 2 * ox, W) + ox; ed.y = snap(s.y + dy - oy, s.h + 2 * oy, H) + oy;
     }
     showEditor();
   };

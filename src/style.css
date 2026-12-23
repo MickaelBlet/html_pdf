@@ -58,11 +58,17 @@ dialog { width: min(1100px, 96vw); max-width: none; height: min(780px, 95vh); ma
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 .ed { display: grid; grid-template-columns: 1fr 330px; height: 100%; }
-#stage { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; min-width: 0; min-height: 0; background: var(--bg); }
+#stage { touch-action: none; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; min-width: 0; min-height: 0; background: var(--bg); }
 #sheet { position: relative; flex: none; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / .35); }
 /* Voile tout ce qui dépasse de la feuille, donc absent du PDF. */
 #sheet::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: 0 0 0 3000px color-mix(in srgb, var(--bg) 75%, transparent); }
 #margin { position: absolute; border: 1px dashed #9aa5ac; pointer-events: none; }
+/* Repères droits, affichés pendant le réglage de l'angle. */
+#grid { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: none;
+  background: repeating-linear-gradient(0deg, rgb(11 124 139 / .5) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, rgb(11 124 139 / .5) 0 1px, transparent 1px 40px); }
+.ed:has(#tilt:focus-within, #tilt:hover) #grid { display: block; }
+#panel #angle { min-height: 28px; padding: 0; accent-color: var(--accent); }
 #box { position: absolute; cursor: move; touch-action: none; }
 #pic { display: block; width: 100%; height: 100%; }
 #box::after { content: ""; position: absolute; inset: 0; border: 2px solid #0b7c8b; pointer-events: none; }
@@ -71,7 +77,9 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 #box i[data-c=ne] { left: 100%; top: 0; cursor: nesw-resize; }
 #box i[data-c=sw] { left: 0; top: 100%; cursor: nesw-resize; }
 #box i[data-c=se] { left: 100%; top: 100%; cursor: nwse-resize; }
-#panel { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 14px; padding: 18px; overflow: auto; background: var(--panel); }
+#panel { position: relative; z-index: 3; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+#fields { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+#fields > * { flex: none; }
 #panel h2 { margin: 0; font-size: 18px; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend, #panel label:not(.check) { font-size: 13px; color: var(--soft); }
@@ -90,9 +98,49 @@ legend { padding: 0 0 4px; }
 #align { display: grid; grid-template-columns: repeat(3, 32px); gap: 4px; }
 #align button { min-height: 28px; padding: 0; }
 .check { display: flex; gap: 8px; align-items: flex-start; }
-.foot { margin-top: auto; }
+.foot { padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+/* Doigt : zones de contact plus grandes ; 16px évite le zoom automatique d'iOS dans les champs. */
+@media (pointer: coarse) {
+  button, select, input:not([type=radio], [type=checkbox]) { min-height: 44px; }
+  input, select, #panel input:not([type=radio], [type=checkbox]), #panel select { font-size: 16px; }
+  #panel #angle { min-height: 44px; }
+  #align { grid-template-columns: repeat(3, 44px); }
+  #align button { min-height: 44px; }
+  .seg label span { padding: 11px; }
+  .check { padding: 10px 0; }
+  .check input { width: 22px; height: 22px; flex: none; }
+  #box i::before { content: ""; position: absolute; inset: -15px; }
+  .thumb { -webkit-touch-callout: none; user-select: none; }
+}
 @media (max-width: 760px) {
-  dialog { height: 96vh; }
-  .ed { grid-template-columns: 1fr; grid-template-rows: 42% 1fr; }
-  .end { margin-left: 0; }
+  .bar { padding: 8px 12px; gap: 8px; }
+  .bar h1 { display: none; }
+  .bar .end { display: contents; }
+  #add, #save { flex: 1 1 0; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
+  .name { order: 1; flex-basis: 100%; min-width: 0; display: flex; align-items: center; gap: 6px; }
+  .name input { flex: 1; width: 0; min-width: 0; }
+  /* Outils à portée de pouce. */
+  #tools { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; gap: 4px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+  #tools button { padding: 2px; font-size: 12px; line-height: 1.25; white-space: normal; }
+  #status { margin: 8px 12px 0; }
+  #errors { margin: 8px 12px 0; }
+  main { padding: 10px 12px calc(84px + env(safe-area-inset-bottom)); }
+  #pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+  .card.before::before { left: -8px; }
+  .card.after::after { right: -8px; }
+  .thumb { height: 200px; padding: 6px; }
+  .acts { flex-wrap: wrap; }
+  .acts button { flex: 1 0 30%; }
+  .place { white-space: normal; }
+  dialog { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  .ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: 42% minmax(0, 1fr); }
+  #fields { padding: 14px; }
+  #panel h2 { display: none; }
+}
+/* Téléphone couché : aperçu et réglages côte à côte. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .bar { position: static; }
+  dialog { width: 100vw; height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+  .ed { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); }
 }

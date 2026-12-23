@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Aucune requête réseau possible : les fichiers ne quittent pas l'ordinateur. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'">
+<title>Éditeur PDF local</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1>Éditeur PDF</h1>
+  <button id="add" class="primary">Ajouter PDF / images</button>
+  <input id="files" type="file" multiple hidden accept="application/pdf,.pdf,image/*">
+  <div class="group" id="tools">
+    <button id="rotL" title="Pivoter de 90° à gauche">⟲ Gauche</button>
+    <button id="rotR" title="Pivoter de 90° à droite">⟳ Droite</button>
+    <button id="del">Supprimer</button>
+    <button id="selAll">Tout cocher</button>
+    <button id="undo" title="Ctrl+Z">Annuler</button>
+  </div>
+  <div class="group end">
+    <label class="name">Nom <input id="name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
+    <button id="save" class="primary">Télécharger le PDF</button>
+  </div>
+</header>
+<p id="status" role="status"></p>
+<ul id="errors" role="alert" hidden></ul>
+
+<main>
+  <button id="empty">
+    <strong>Déposez ici des PDF ou des images</strong>
+    <span>ou cliquez pour les choisir. Tout reste sur votre ordinateur.</span>
+  </button>
+  <ol id="pages" aria-label="Pages du document"></ol>
+</main>
+
+<dialog id="editor" aria-labelledby="edTitle">
+  <div class="ed">
+    <div id="stage"><div id="sheet">
+      <div id="margin"></div>
+      <div id="box" tabindex="0" role="group" aria-label="Contenu : flèches pour déplacer, plus et moins pour redimensionner">
+        <canvas id="pic"></canvas>
+        <i data-c="nw"></i><i data-c="ne"></i><i data-c="sw"></i><i data-c="se"></i>
+      </div>
+      <div id="grid"></div>
+    </div></div>
+    <form id="panel" method="dialog">
+      <div id="fields">
+      <h2 id="edTitle">Placement de l'image</h2>
+      <fieldset class="seg imgOnly"><legend>Orientation de la page</legend>
+        <label><input type="radio" name="orient" value="portrait"><span>Portrait</span></label>
+        <label><input type="radio" name="orient" value="landscape"><span>Paysage</span></label>
+      </fieldset>
+      <div class="two imgOnly">
+        <label>Format <select id="fmt"><option>A4</option><option>A3</option><option>A5</option><option>Letter</option></select></label>
+        <label>Marge (mm) <input id="marginMm" type="number" min="0" max="60" step="1"></label>
+      </div>
+      <fieldset id="tilt"><legend>Redressement (degrés)</legend>
+        <input id="angle" type="range" min="-45" max="45" step="0.1" aria-label="Angle de redressement">
+        <div class="two">
+          <input id="angleNum" type="number" min="-45" max="45" step="0.1" aria-label="Angle exact en degrés">
+          <button type="button" id="angle0">Remettre à 0°</button>
+        </div>
+      </fieldset>
+      <fieldset><legend>Taille</legend><div class="two">
+        <button type="button" id="fit" title="Tout le contenu reste visible">Ajuster à la page</button>
+        <button type="button" id="fill" title="Aucun coin blanc, les bords sont coupés">Remplir la page</button>
+      </div></fieldset>
+      <div class="two">
+        <fieldset><legend>Position</legend><div id="align"></div></fieldset>
+        <fieldset class="imgOnly"><legend>Image</legend>
+          <button type="button" id="imgL">⟲ Pivoter</button>
+          <button type="button" id="imgR">⟳ Pivoter</button>
+        </fieldset>
+      </div>
+      <fieldset><legend>Valeurs exactes (mm)</legend><div class="two">
+        <label>Gauche <input id="mx" type="number" step="any"></label>
+        <label>Haut <input id="my" type="number" step="any"></label>
+        <label>Largeur <input id="mw" type="number" min="1" step="any"></label>
+        <label>Hauteur <input id="mh" type="number" min="1" step="any"></label>
+      </div></fieldset>
+      <label class="check" id="allRow"><input type="checkbox" id="all"> Même format, orientation et marge pour toutes les images</label>
+      </div>
+      <div class="two foot">
+        <button type="button" id="cancel">Annuler</button>
+        <button type="button" id="ok" class="primary">Appliquer</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/pdf.worker.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
