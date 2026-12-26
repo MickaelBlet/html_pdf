@@ -25,9 +25,11 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .bar h1 { font-size: 17px; margin: 0; }
 .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.end { margin-left: auto; }
+.end { flex: 1; flex-wrap: nowrap; justify-content: flex-end; }
+/* The file name takes the free space of the bar. */
+.name { flex: 0 1 460px; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .name span { color: var(--soft); }
-.name input { width: 150px; background: var(--bg); }
+.name input { flex: 1; width: 150px; min-width: 150px; text-overflow: ellipsis; background: var(--bg); }
 #status { margin: 12px 20px 0; color: var(--soft); min-height: 21px; }
 #errors { margin: 8px 20px 0; padding-left: 20px; color: var(--bad); }
 
@@ -159,8 +161,8 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .bar h1 { display: none; }
   .bar .end { display: contents; }
   #add, #save { flex: 1 1 40%; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
-  .name { order: 1; flex: 1 1 50%; min-width: 0; display: flex; align-items: center; gap: 6px; }
-  .name input { flex: 1; width: 0; min-width: 0; }
+  .name { order: 1; flex: 1 1 50%; }
+  .name input { width: 0; min-width: 0; }
   #lang { order: 2; flex: 0 1 120px; min-width: 0; padding: 5px; }
   /* Tools within thumb reach. */
   #tools { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; gap: 4px;
