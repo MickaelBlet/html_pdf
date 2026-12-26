@@ -49,6 +49,7 @@ Choose a language from the list at the top of the main screen: English, Françai
 | 10 | **Straighten / crop** (PDF page) or **Place / straighten** (image) | Opens the [straightening](#straighten-or-crop-a-pdf-page) or [placement](#place-an-image-on-its-page) editor. |
 | 11 | **Text / signature / image** | Opens the editor to [add elements](#add-text-a-signature-or-an-image) to the page. |
 | 12 | Language list | Changes the [interface language](#change-the-language). |
+| 13 | **Preview** | Shows the [final PDF](#export) before you download it. |
 
 ## Straighten or crop a PDF page
 
@@ -157,7 +158,9 @@ While zoomed in, dragging an element to the edge of the screen scrolls the page.
 
 ## Export
 
-Click **Preview** to see the final PDF before downloading it. You can also download it from there.
+Click **Preview** to see the final PDF before downloading it. You can also download it from there. **Close** or Escape returns to your pages.
+
+![Preview of the final PDF, with the added text and signature](images/preview.png)
 
 Enter a name in **Name**, then click **Download PDF**. The original files are never modified.
 
@@ -189,6 +192,7 @@ A touch that lands just beside an element still selects it, and a simple tap nev
 | Input | Effect |
 | --- | --- |
 | Click / Shift-click a thumbnail | Select / select a range |
+| Double-click a thumbnail | Open the straightening or placement editor |
 | Drag a page | Reorder |
 | Delete | Delete the selected pages |
 | Ctrl+Z (Cmd+Z on Mac) | Undo |
