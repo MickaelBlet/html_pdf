@@ -64,8 +64,8 @@ body.dropping #empty, body.dropping main { background: color-mix(in srgb, var(--
 .acts button { flex: 1; padding: 2px 0; min-width: 0; }
 .place { margin-top: 4px; white-space: normal; line-height: 1.25; }
 
-#editor { width: min(1100px, 96vw); max-width: none; height: min(780px, 95vh); max-height: none; padding: 0;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); }
+#editor { width: min(1100px, 96vw); max-width: none; height: 100vh; height: 100dvh; max-height: none; padding: 0;
+  border: solid var(--line); border-width: 0 1px; border-radius: 0; background: var(--panel); color: var(--ink); }
 dialog { color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 .ed { display: grid; grid-template-columns: 1fr 330px; height: 100%; }
