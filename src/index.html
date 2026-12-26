@@ -23,6 +23,7 @@
   <div class="group end">
     <select id="lang" aria-label="Language"></select>
     <label class="name">Name <input id="name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
+    <button id="preview">Preview</button>
     <button id="save" class="primary">Download PDF</button>
   </div>
 </header>
@@ -118,6 +119,15 @@
       </div>
     </form>
   </div>
+</dialog>
+
+<dialog id="viewer" aria-labelledby="viewTitle">
+  <div class="viewhead">
+    <h2 id="viewTitle">Preview</h2>
+    <button type="button" id="viewSave" class="primary">Download PDF</button>
+    <button type="button" id="viewClose">Close</button>
+  </div>
+  <div id="viewPages" tabindex="0" autofocus role="region" aria-labelledby="viewTitle"></div>
 </dialog>
 
 <dialog id="signer" aria-labelledby="signTitle">

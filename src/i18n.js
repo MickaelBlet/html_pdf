@@ -19,6 +19,9 @@ const TEXTS = [
   ['Undo', 'Annuler', 'Rückgängig', 'Deshacer', 'Annulla', 'Anular', 'Ongedaan maken'],
   ['Name', 'Nom', 'Name', 'Nombre', 'Nome', 'Nome', 'Naam'],
   ['Download PDF', 'Télécharger le PDF', 'PDF herunterladen', 'Descargar PDF', 'Scarica PDF', 'Transferir PDF', 'PDF downloaden'],
+  ['Preview', 'Aperçu', 'Vorschau', 'Vista previa', 'Anteprima', 'Pré-visualizar', 'Voorbeeld'],
+  ['Close', 'Fermer', 'Schließen', 'Cerrar', 'Chiudi', 'Fechar', 'Sluiten'],
+  ['Page {n}', 'Page {n}', 'Seite {n}', 'Página {n}', 'Pagina {n}', 'Página {n}', 'Pagina {n}'],
   ['-edited', '-modifié', '-bearbeitet', '-editado', '-modificato', '-editado', '-bewerkt'],
   // Page list
   ['Drop PDFs or images here', 'Déposez ici des PDF ou des images', 'PDFs oder Bilder hier ablegen', 'Suelta aquí archivos PDF o imágenes', 'Trascina qui PDF o immagini', 'Largue aqui PDF ou imagens', 'Sleep PDF’s of afbeeldingen hierheen'],
@@ -34,7 +37,7 @@ const TEXTS = [
   ['Text / signature / image', 'Texte / signature / image', 'Text / Unterschrift / Bild', 'Texto / firma / imagen', 'Testo / firma / immagine', 'Texto / assinatura / imagem', 'Tekst / handtekening / afbeelding'],
   ['Add text, a signature or an image to the page', 'Ajouter du texte, une signature ou une image sur la page', 'Text, Unterschrift oder Bild zur Seite hinzufügen', 'Añadir texto, una firma o una imagen a la página', 'Aggiungi testo, una firma o un’immagine alla pagina', 'Adicionar texto, uma assinatura ou uma imagem à página', 'Tekst, een handtekening of een afbeelding aan de pagina toevoegen'],
   ['(p. {n})', '(p. {n})', '(S. {n})', '(pág. {n})', '(pag. {n})', '(pág. {n})', '(p. {n})'],
-  ['Click to select, drag to move', 'Cliquer pour sélectionner, glisser pour déplacer', 'Klicken zum Auswählen, ziehen zum Verschieben', 'Haz clic para seleccionar, arrastra para mover', 'Fai clic per selezionare, trascina per spostare', 'Clique para selecionar, arraste para mover', 'Klik om te kiezen, sleep om te verplaatsen'],
+  ['Click to select, double-click to crop, drag to move', 'Cliquer pour sélectionner, double-cliquer pour recadrer, glisser pour déplacer', 'Klicken zum Auswählen, doppelklicken zum Zuschneiden, ziehen zum Verschieben', 'Haz clic para seleccionar, doble clic para recortar, arrastra para mover', 'Fai clic per selezionare, doppio clic per ritagliare, trascina per spostare', 'Clique para selecionar, duplo clique para recortar, arraste para mover', 'Klik om te kiezen, dubbelklik om bij te snijden, sleep om te verplaatsen'],
   ['Select page {n}', 'Sélectionner la page {n}', 'Seite {n} auswählen', 'Seleccionar la página {n}', 'Seleziona la pagina {n}', 'Selecionar a página {n}', 'Pagina {n} kiezen'],
   ['1 page.', '1 page.', '1 Seite.', '1 página.', '1 pagina.', '1 página.', '1 pagina.'],
   ['{n} pages.', '{n} pages.', '{n} Seiten.', '{n} páginas.', '{n} pagine.', '{n} páginas.', '{n} pagina’s.'],

@@ -44,7 +44,7 @@ Choose a language from the list at the top of the main screen: English, Françai
 | 5 | **Undo** | Undoes the last change, up to 100 steps. |
 | 6 | **Name** | Name of the exported file, without `.pdf`. |
 | 7 | **Download PDF** | Creates and downloads the PDF. |
-| 8 | Page thumbnail | Click to select or deselect. Shift-click selects a range. Drag to reorder; dragging a selected page moves the whole selection. |
+| 8 | Page thumbnail | Click to select or deselect. Double-click to open the straightening or placement editor. Shift-click selects a range. Drag to reorder; dragging a selected page moves the whole selection. |
 | 9 | **←** **⟲** **⟳** **✕** **→** | For this page only: move earlier, rotate left, rotate right, delete, move later. |
 | 10 | **Straighten / crop** (PDF page) or **Place / straighten** (image) | Opens the [straightening](#straighten-or-crop-a-pdf-page) or [placement](#place-an-image-on-its-page) editor. |
 | 11 | **Text / signature / image** | Opens the editor to [add elements](#add-text-a-signature-or-an-image) to the page. |
@@ -156,6 +156,8 @@ Every editor has the same view buttons. They only change what you see, never the
 While zoomed in, dragging an element to the edge of the screen scrolls the page. New elements are placed in the middle of the visible area.
 
 ## Export
+
+Click **Preview** to see the final PDF before downloading it. You can also download it from there.
 
 Enter a name in **Name**, then click **Download PDF**. The original files are never modified.
 
