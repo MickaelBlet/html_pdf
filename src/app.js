@@ -385,6 +385,7 @@ function render() {
   // Only cards that change place are touched: emptying the list, even briefly, would scroll the window back to the top.
   const list = $('pages');
   nodes.forEach((li, i) => { if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null); });
+  while (list.children.length > nodes.length) list.lastChild.remove(); // cards replaced after a language change
   if (focus?.isConnected && focus !== document.activeElement) focus.focus({ preventScroll: true });
 
   const n = pages.length, s = selected.size;
