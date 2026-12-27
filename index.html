@@ -31,16 +31,20 @@ button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-.bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+.bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px 16px; align-items: center;
   padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.bar h1 { font-size: 17px; margin: 0; }
-.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.end { flex: 1; flex-wrap: nowrap; justify-content: flex-end; }
+.bar h1 { font-size: 17px; margin: 0; white-space: nowrap; }
+.group { display: flex; gap: 6px; align-items: center; }
+.end { flex: 1; min-width: 0; justify-content: flex-end; }
 /* The file name takes the free space of the bar. */
 .name { flex: 0 1 460px; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.name b { font-weight: inherit; }
 .name span { color: var(--soft); }
-.name input { flex: 1; width: 150px; min-width: 150px; text-overflow: ellipsis; background: var(--bg); }
-#status { margin: 12px 20px 0; color: var(--soft); min-height: 21px; }
+.name input { flex: 1; width: 150px; min-width: 110px; text-overflow: ellipsis; background: var(--bg); }
+
+.info { display: flex; gap: 12px; align-items: center; margin: 10px 20px 0; }
+#lang { margin-left: auto; min-height: 32px; padding: 3px 8px; }
+#status { flex: 1; margin: 0; color: var(--soft); min-height: 21px; }
 #errors { margin: 8px 20px 0; padding-left: 20px; color: var(--bad); }
 
 main { flex: 1; display: flex; flex-direction: column; padding: 12px 20px 40px; }
@@ -156,6 +160,7 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
 @media (pointer: coarse) {
   button, select, input:not([type=radio], [type=checkbox]) { min-height: 44px; }
   input, select, #panel input:not([type=radio], [type=checkbox]), #panel select { font-size: 16px; }
+  #lang { min-height: 44px; }
   #panel #angle { min-height: 44px; }
   #align { grid-template-columns: repeat(3, 44px); }
   #align button { min-height: 44px; }
@@ -175,22 +180,33 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .annot #box.flip #grip { top: auto; bottom: calc(100% + 24px); }
   .thumb { -webkit-touch-callout: none; user-select: none; }
 }
+/* The bar stays on one line in every language: it gets more compact, then the page tools move to the bottom. */
+@media (max-width: 1500px) and (min-width: 1101px) { #tools span { display: none; } }
+@media (max-width: 1400px) { .bar h1, .name b { display: none; } }
+@media (max-width: 1250px) and (min-width: 1101px) {
+  .bar { gap: 12px; }
+  .bar button { padding: 5px 8px; }
+  .name span { display: none; }
+}
+@media (max-width: 1100px) {
+  #tools { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; justify-content: center; gap: 6px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+  #tools button { min-width: 110px; }
+  main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
 @media (max-width: 760px) {
-  .bar { padding: 8px 12px; gap: 8px; }
-  .bar h1 { display: none; }
+  .bar { flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
+  .name b { display: inline; }
+  #tools { justify-content: stretch; gap: 4px; }
+  #tools button { min-width: auto; padding: 2px; font-size: 12px; line-height: 1.25; white-space: normal; }
   .bar .end { display: contents; }
   #viewer { width: 100vw; border: 0; }
   .viewhead { padding: 8px 12px; }
   #viewPages { padding: 12px; }
   #add, #preview, #save { flex: 1 1 26%; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
-  .name { order: 1; flex: 1 1 50%; }
+  .name { order: 1; flex: 1 1 100%; }
   .name input { width: 0; min-width: 0; }
-  #lang { order: 2; flex: 0 1 120px; min-width: 0; padding: 5px; }
-  /* Tools within thumb reach. */
-  #tools { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; gap: 4px;
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-  #tools button { padding: 2px; font-size: 12px; line-height: 1.25; white-space: normal; }
-  #status { margin: 8px 12px 0; }
+  .info { margin: 8px 12px 0; }
   #errors { margin: 8px 12px 0; }
   main { padding: 10px 12px calc(84px + env(safe-area-inset-bottom)); }
   #pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
@@ -218,20 +234,22 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   <button id="add" class="primary">Add PDF / images</button>
   <input id="files" type="file" multiple hidden accept="application/pdf,.pdf,image/*">
   <div class="group" id="tools">
-    <button id="rotL" title="Rotate 90° left">⟲ Left</button>
-    <button id="rotR" title="Rotate 90° right">⟳ Right</button>
+    <button id="rotL" title="Rotate 90° left" aria-label="Rotate 90° left">⟲<span> Left</span></button>
+    <button id="rotR" title="Rotate 90° right" aria-label="Rotate 90° right">⟳<span> Right</span></button>
     <button id="del">Delete</button>
     <button id="selAll">Select all</button>
     <button id="undo" title="Ctrl+Z">Undo</button>
   </div>
   <div class="group end">
-    <select id="lang" aria-label="Language"></select>
-    <label class="name">Name <input id="name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
+    <label class="name"><b>Name</b> <input id="name" aria-label="Name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
     <button id="preview">Preview</button>
     <button id="save" class="primary">Download PDF</button>
   </div>
 </header>
-<p id="status" role="status"></p>
+<div class="info">
+  <p id="status" role="status"></p>
+  <select id="lang" aria-label="Language"></select>
+</div>
 <ul id="errors" role="alert" hidden></ul>
 
 <main>
@@ -427,8 +445,7 @@ const TEXTS = [
   ['Language', 'Langue', 'Sprache', 'Idioma', 'Lingua', 'Idioma', 'Taal'],
   // Main toolbar
   ['Add PDF / images', 'Ajouter PDF / images', 'PDF / Bilder hinzufügen', 'Añadir PDF / imágenes', 'Aggiungi PDF / immagini', 'Adicionar PDF / imagens', 'PDF / afbeeldingen toevoegen'],
-  ['⟲ Left', '⟲ Gauche', '⟲ Links', '⟲ Izquierda', '⟲ Sinistra', '⟲ Esquerda', '⟲ Links'],
-  ['⟳ Right', '⟳ Droite', '⟳ Rechts', '⟳ Derecha', '⟳ Destra', '⟳ Direita', '⟳ Rechts'],
+  ['Right', 'Droite', 'Rechts', 'Derecha', 'Destra', 'Direita', 'Rechts'],
   ['Rotate 90° left', 'Pivoter de 90° à gauche', 'Um 90° nach links drehen', 'Girar 90° a la izquierda', 'Ruota di 90° a sinistra', 'Rodar 90° para a esquerda', '90° linksom draaien'],
   ['Rotate 90° right', 'Pivoter de 90° à droite', 'Um 90° nach rechts drehen', 'Girar 90° a la derecha', 'Ruota di 90° a destra', 'Rodar 90° para a direita', '90° rechtsom draaien'],
   ['Delete', 'Supprimer', 'Löschen', 'Eliminar', 'Elimina', 'Eliminar', 'Verwijderen'],
