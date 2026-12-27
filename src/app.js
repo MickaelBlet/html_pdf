@@ -27,6 +27,7 @@ function sniff(b) {
   if (head.includes('%PDF-')) return 'pdf';
   if (b[0] === 0xff && b[1] === 0xd8) return 'jpg';
   if (head.startsWith('\x89PNG')) return 'png';
+  if (/^(\ufeff|\xef\xbb\xbf)?\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i.test(head)) return 'svg';
   return 'other';
 }
 
@@ -86,20 +87,51 @@ const canvasBytes = async (c, mime = 'image/png') => {
   return new Uint8Array(await blob.arrayBuffer());
 };
 
+// SVG size in CSS pixels, from width/height or the viewBox (a missing size breaks decoding in Firefox).
+const SVG_UNITS = { px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6 };
+function svgSize(root) {
+  const vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  const box = vb.length === 4 && vb[2] > 0 && vb[3] > 0 ? vb : null;
+  const len = a => {
+    const m = /^\s*([\d.]+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$/i.exec(root.getAttribute(a) || '');
+    const u = SVG_UNITS[(m?.[2] || 'px').toLowerCase()];
+    return m && u && +m[1] > 0 ? +m[1] * u : 0;
+  };
+  let w = len('width'), h = len('height');
+  if (box) {
+    if (!w && !h) [w, h] = [box[2], box[3]];
+    else if (!w) w = h * box[2] / box[3];
+    else if (!h) h = w * box[3] / box[2];
+  }
+  return { box, w: w || 300, h: h || 150 };
+}
+
+// Rasterizes an SVG at high resolution: vector art stays sharp in the PDF.
+async function svgBlob(bytes) {
+  const doc = new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'image/svg+xml');
+  const root = doc.documentElement;
+  if (root.nodeName !== 'svg' || doc.querySelector('parsererror')) throw new Error(t('format not supported by this browser.'));
+  const { box, w, h } = svgSize(root);
+  const k = Math.sqrt(8e6 / (w * h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+  if (!box) root.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  root.setAttribute('width', W); root.setAttribute('height', H);
+  return new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' });
+}
+
 async function readImage(file, bytes, type) {
   const img = new Image();
-  img.src = URL.createObjectURL(file);
+  img.src = URL.createObjectURL(type === 'svg' ? await svgBlob(bytes) : file);
   try { await img.decode(); } catch { throw new Error(t('format not supported by this browser.')); }
   const w = img.naturalWidth, h = img.naturalHeight;
   if (!w || !h) throw new Error(t('image without dimensions.'));
-  if (type === 'other' || (type === 'jpg' && exifOrientation(bytes) !== 1)) {
+  if (type === 'other' || type === 'svg' || (type === 'jpg' && exifOrientation(bytes) !== 1)) {
     const c = document.createElement('canvas');
     const f = Math.min(1, Math.sqrt(16e6 / (w * h))); // beyond this, canvases stay blank on iPhone
     c.width = Math.max(1, Math.floor(w * f)); c.height = Math.max(1, Math.floor(h * f));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const mime = type === 'jpg' ? 'image/jpeg' : 'image/png';
     bytes = await canvasBytes(c, mime);
-    if (type === 'other') type = 'png';
+    if (type !== 'jpg') type = 'png';
   }
   // Reduced copy: enough for previews, and avoids redrawing a full-size photo.
   const k = Math.min(1, 1400 / Math.max(w, h));

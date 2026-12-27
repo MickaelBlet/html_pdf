@@ -23,7 +23,7 @@ The interface is in English by default; see [Change the language](#change-the-la
 Drop PDFs and images anywhere on the page, or click the central area to choose them. You can add several files at once.
 
 - **PDF**: every page is added.
-- **Image** (JPEG, PNG, WebP and any other format your browser can display): each image becomes one A4 page with a 10 mm margin. Wide images get a landscape page, others a portrait page.
+- **Image** (JPEG, PNG, WebP, SVG and any other format your browser can display): each image becomes one A4 page with a 10 mm margin. Wide images get a landscape page, others a portrait page. SVG files are rendered in high resolution.
 
 To merge documents, just add more files. New pages go at the end, unless you drop the files between two pages.
 

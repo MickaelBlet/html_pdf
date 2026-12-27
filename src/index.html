@@ -6,13 +6,14 @@
 <!-- No network request is possible: files never leave the device. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'">
 <title>Local PDF editor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 2h13l7 7v19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z' fill='%230b6470'/%3E%3Cpath d='M20 2v7h7z' fill='%236cc5d1'/%3E%3Ctext x='16' y='24' font-family='Arial,sans-serif' font-size='9' font-weight='bold' fill='%23fff' text-anchor='middle'%3EPDF%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="bar">
   <h1>PDF editor</h1>
   <button id="add" class="primary">Add PDF / images</button>
-  <input id="files" type="file" multiple hidden accept="application/pdf,.pdf,image/*">
+  <input id="files" type="file" multiple hidden accept="application/pdf,.pdf,image/*,.svg">
   <div class="group" id="tools">
     <button id="rotL" title="Rotate 90° left" aria-label="Rotate 90° left">⟲<span> Left</span></button>
     <button id="rotR" title="Rotate 90° right" aria-label="Rotate 90° right">⟳<span> Right</span></button>
@@ -67,7 +68,7 @@
         <button type="button" id="addText">+ Text</button>
         <button type="button" id="addSign">+ Signature</button>
         <button type="button" id="addImage">+ Image</button>
-        <input id="itemFile" type="file" accept="image/*" hidden>
+        <input id="itemFile" type="file" accept="image/*,.svg" hidden>
       </div>
       <p data-for="none" class="hint">Add an element, then drag it on the page. Tap an element to edit it. Pinch or use + and − to zoom.</p>
       <div data-for="text" class="stack">
