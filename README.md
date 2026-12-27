@@ -79,11 +79,15 @@ To add a language, add its code and name to `LANGS` in `src/i18n.js`, then one t
 | `docs/` | User guide and screenshots |
 | `build.py` | Inlines everything into `index.html` |
 
-### Bundled libraries
-
-- [pdf-lib](https://github.com/Hopding/pdf-lib) 1.17.1 (MIT): writes the PDF
-- [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 (Apache 2.0): renders the page previews
-
 ## License
 
 See [LICENSE](LICENSE).
+
+### Third-party licenses
+
+`index.html` bundles the following libraries, distributed under their own licenses:
+
+| Library | Version | Role | License | Copyright | Full text |
+| --- | --- | --- | --- | --- | --- |
+| [pdf-lib](https://github.com/Hopding/pdf-lib) | 1.17.1 | Writes the PDF | MIT | © 2019 Andrew Dillon | [src/vendor/pdf-lib.LICENSE.md](src/vendor/pdf-lib.LICENSE.md) |
+| [PDF.js](https://github.com/mozilla/pdf.js) | 3.11.174 | Renders the page previews | Apache 2.0 | © Mozilla Foundation | [src/vendor/pdfjs.LICENSE](src/vendor/pdfjs.LICENSE) |

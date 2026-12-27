@@ -7,8 +7,15 @@ root = Path(__file__).resolve().parent
 src = root / 'src'
 
 
+# Licence texts to prepend to bundled files whose minified build lacks them.
+NOTICES = {'vendor/pdf-lib.min.js': 'vendor/pdf-lib.LICENSE.md'}
+
+
 def script(m):
     code = (src / m[1]).read_text('utf-8')
+    if m[1] in NOTICES:
+        notice = (src / NOTICES[m[1]]).read_text('utf-8').strip()
+        code = f'/*! pdf-lib\n{notice}\n*/\n{code}'
     # These sequences would end or confuse the <script> tag.
     code = re.sub(r'</(script)', r'<\\/\1', code, flags=re.I).replace('<!--', r'<\!--')
     return f'<script>\n{code}\n</script>'
