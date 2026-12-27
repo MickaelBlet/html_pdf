@@ -330,6 +330,8 @@ function makeCard(id) {
   const li = document.createElement('li');
   li.className = 'card'; li.draggable = true;
   const thumb = button('', '', e => select(id, e.shiftKey), 'thumb');
+  // The two clicks select then deselect, so the selection is left as it was.
+  thumb.ondblclick = e => { if (!e.shiftKey) openEditor(id, 'content'); };
   thumb.append(document.createElement('canvas'));
   const cap = document.createElement('div');
   cap.className = 'cap';
@@ -357,7 +359,7 @@ function makeCard(id) {
 function render() {
   const ids = new Set(pages.map(p => p.id));
   selected = new Set([...selected].filter(id => ids.has(id)));
-  for (const [id, li] of cards) if (!ids.has(id)) { watcher.unobserve(li); cards.delete(id); }
+  for (const [id, li] of cards) if (!ids.has(id)) { watcher.unobserve(li); li.remove(); cards.delete(id); }
   const focus = document.activeElement;
   const nodes = pages.map((p, i) => {
     let li = cards.get(p.id);
@@ -375,18 +377,20 @@ function render() {
     cap.textContent = cap.title = p.src.name + (p.kind === 'pdf' ? ` ${t('(p. {n})', { n: p.index + 1 })}` : '');
     const on = selected.has(p.id), thumb = li.querySelector('.thumb');
     li.dataset.sel = on;
-    thumb.title = t('Click to select, drag to move');
+    thumb.title = t('Click to select, double-click to crop, drag to move');
     thumb.setAttribute('aria-label', t('Select page {n}', { n: i + 1 }));
     thumb.setAttribute('aria-pressed', on);
     return li;
   });
-  $('pages').replaceChildren(...nodes);
+  // Only cards that change place are touched: emptying the list, even briefly, would scroll the window back to the top.
+  const list = $('pages');
+  nodes.forEach((li, i) => { if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null); });
   if (focus?.isConnected && focus !== document.activeElement) focus.focus({ preventScroll: true });
 
   const n = pages.length, s = selected.size;
   $('empty').hidden = n > 0;
   $('rotL').disabled = $('rotR').disabled = $('selAll').disabled = !n;
-  $('save').disabled = !n || busy > 0;
+  $('save').disabled = $('preview').disabled = !n || busy > 0;
   $('del').disabled = !s;
   $('undo').disabled = !history.length;
   $('selAll').textContent = n && s === n ? t('Select none') : t('Select all');
@@ -415,6 +419,7 @@ function showErrors(list) {
 /* ---------- Drag and drop (pages and files) ---------- */
 
 let dragging = null, dropAt = null;
+const inDialog = () => $('editor').open || $('viewer').open;
 function clearMarks() { for (const li of cards.values()) li.classList.remove('before', 'after'); }
 function endDrag() {
   dragging = dropAt = null;
@@ -426,7 +431,7 @@ document.addEventListener('dragover', e => {
   const isFiles = e.dataTransfer.types.includes('Files') && !dragging;
   if (!isFiles && !dragging) return;
   e.preventDefault();
-  if ($('editor').open) { e.dataTransfer.dropEffect = 'none'; return; }
+  if (inDialog()) { e.dataTransfer.dropEffect = 'none'; return; }
   document.body.classList.toggle('dropping', isFiles);
   const li = e.target.closest?.('.card');
   if (!li) { if (isFiles && !e.target.closest?.('#pages')) { clearMarks(); dropAt = null; } return; }
@@ -441,7 +446,7 @@ document.addEventListener('drop', e => {
   e.preventDefault();
   const ids = dragging, at = dropAt;
   endDrag();
-  if ($('editor').open) return;
+  if (inDialog()) return;
   if (ids) { if (at !== null) move(ids, at); }
   else addFiles(e.dataTransfer.files, at ?? pages.length);
 });
@@ -614,19 +619,23 @@ async function buildPdf() {
   return out.save();
 }
 
+function download(bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = ($('name').value.trim().replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'document') + '.pdf';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 async function save() {
   busy++;
-  $('save').disabled = true;
+  $('save').disabled = $('preview').disabled = true;
   status(t('Creating the PDF…'));
   showErrors([]);
   const snapshot = pages;
   try {
-    const url = URL.createObjectURL(new Blob([await buildPdf()], { type: 'application/pdf' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = ($('name').value.trim().replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'document') + '.pdf';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    download(await buildPdf());
     if (pages === snapshot) dirty = false;
   } catch (e) {
     console.error(e);
@@ -635,6 +644,71 @@ async function save() {
   busy--;
   render();
 }
+
+/* ---------- Preview ---------- */
+
+// Shows the exported file itself, so that the preview matches the download exactly.
+let shown = null; // { bytes, doc, seen } while the preview is open
+async function preview() {
+  const me = shown = { bytes: null, doc: null, seen: null }, list = $('viewPages');
+  showErrors([]);
+  list.textContent = t('Creating the PDF…');
+  $('viewSave').disabled = true;
+  $('viewer').showModal();
+  try {
+    const bytes = await buildPdf();
+    if (shown !== me) return; // closed in the meantime
+    const doc = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    if (shown !== me) { doc.destroy(); return; }
+    Object.assign(me, { bytes, doc });
+  } catch (e) {
+    if (shown !== me) return;
+    console.error(e);
+    $('viewer').close();
+    showErrors([t('The PDF could not be created: {error}', { error: e.message })]);
+    return;
+  }
+  // Only the pages near the visible area are kept drawn, to spare memory on long documents.
+  me.seen = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      target.near = isIntersecting;
+      if (isIntersecting) queue = queue.then(() => drawSheet(me, target)); else target.replaceChildren();
+    }
+  }, { root: list, rootMargin: '100% 0px' });
+  list.replaceChildren(...pages.map((p, i) => {
+    const el = document.createElement('div'), [W, H] = sheetSize(p);
+    el.className = 'sheet'; el.index = i;
+    el.style.aspectRatio = `${W} / ${H}`;
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', t('Page {n}', { n: i + 1 }));
+    return el;
+  }));
+  list.scrollTop = 0;
+  for (const el of list.children) me.seen.observe(el);
+  $('viewSave').disabled = false;
+}
+async function drawSheet(me, el) {
+  if (shown !== me || !el.near || el.firstChild) return;
+  try {
+    const size = Math.min(2400, Math.max(el.clientWidth, el.clientHeight) * (devicePixelRatio || 1));
+    const c = await renderPdf({ src: { view: me.doc }, index: el.index }, size);
+    if (shown === me && el.near) el.replaceChildren(c);
+  } catch (e) {
+    if (shown !== me) return;
+    console.error(e);
+    el.textContent = t('Preview unavailable');
+  }
+}
+$('preview').onclick = preview;
+$('viewClose').onclick = () => $('viewer').close();
+$('viewSave').onclick = () => { download(shown.bytes); dirty = false; };
+$('viewer').onclose = () => {
+  if ($('viewer').open) return; // reopened at once
+  shown?.seen?.disconnect();
+  shown?.doc?.destroy();
+  shown = null;
+  $('viewPages').replaceChildren();
+};
 
 /* ---------- Page editor ---------- */
 
@@ -1165,7 +1239,7 @@ $('selAll').onclick = () => { selected = selected.size === pages.length ? new Se
 $('undo').onclick = undo;
 $('save').onclick = save;
 document.addEventListener('keydown', e => {
-  if ($('editor').open || e.target.matches('input, select')) return;
+  if (inDialog() || e.target.matches('input, select')) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if (e.key === 'Delete' && selected.size) remove(selected);
 });

@@ -42,6 +42,7 @@ In every case, documents are processed on the phone and nothing is sent.
 | Add elements to a page | **Text / signature / image** | Move, resize, rotate and edit them again later. |
 | Zoom in an editor | **−** **+** **⤢** | Pinch on a phone, or Ctrl + wheel. |
 | Undo | **Undo** | Or Ctrl+Z. |
+| Preview | **Preview** | Shows the final PDF, exactly as it will be downloaded. |
 | Export | **Download PDF** | Downloads the result under the name in the **Name** field. |
 
 | Straighten a scan | Add text and a signature |

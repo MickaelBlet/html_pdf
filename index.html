@@ -35,9 +35,11 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .bar h1 { font-size: 17px; margin: 0; }
 .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.end { margin-left: auto; }
+.end { flex: 1; flex-wrap: nowrap; justify-content: flex-end; }
+/* The file name takes the free space of the bar. */
+.name { flex: 0 1 460px; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .name span { color: var(--soft); }
-.name input { width: 150px; background: var(--bg); }
+.name input { flex: 1; width: 150px; min-width: 150px; text-overflow: ellipsis; background: var(--bg); }
 #status { margin: 12px 20px 0; color: var(--soft); min-height: 21px; }
 #errors { margin: 8px 20px 0; padding-left: 20px; color: var(--bad); }
 
@@ -54,7 +56,7 @@ body.dropping #empty, body.dropping main { background: color-mix(in srgb, var(--
 .card.before::before { left: -12px; }
 .card.after::after { right: -12px; }
 .card.moving { opacity: .4; }
-.thumb { height: 230px; padding: 10px; display: flex; align-items: center; justify-content: center; border: 2px solid transparent; background: none; }
+.thumb { touch-action: manipulation; height: 230px; padding: 10px; display: flex; align-items: center; justify-content: center; border: 2px solid transparent; background: none; }
 .thumb canvas { max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / .35); pointer-events: none; }
 .card[data-sel=true] .thumb { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .cap { display: flex; gap: 6px; margin: 6px 2px; font-size: 13px; }
@@ -64,8 +66,17 @@ body.dropping #empty, body.dropping main { background: color-mix(in srgb, var(--
 .acts button { flex: 1; padding: 2px 0; min-width: 0; }
 .place { margin-top: 4px; white-space: normal; line-height: 1.25; }
 
-#editor { width: min(1100px, 96vw); max-width: none; height: min(780px, 95vh); max-height: none; padding: 0;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); }
+#editor { width: min(1100px, 96vw); max-width: none; height: 100vh; height: 100dvh; max-height: none; padding: 0;
+  border: solid var(--line); border-width: 0 1px; border-radius: 0; background: var(--panel); color: var(--ink); }
+#viewer { width: min(1100px, 96vw); max-width: none; height: 100vh; height: 100dvh; max-height: none; padding: 0;
+  border: solid var(--line); border-width: 0 1px; background: var(--bg); }
+#viewer[open] { display: flex; flex-direction: column; }
+.viewhead { display: flex; gap: 8px; align-items: center; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.viewhead h2 { flex: 1; margin: 0; font-size: 18px; }
+#viewPages { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px; }
+#viewPages:focus-visible { outline-offset: -3px; }
+.sheet { width: 100%; max-width: 900px; margin: 0 auto 20px; background: #fff; color: #56636d; box-shadow: 0 1px 6px rgb(0 0 0 / .35); }
+.sheet canvas { display: block; width: 100%; height: 100%; }
 dialog { color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 .ed { display: grid; grid-template-columns: 1fr 330px; height: 100%; }
@@ -168,9 +179,12 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .bar { padding: 8px 12px; gap: 8px; }
   .bar h1 { display: none; }
   .bar .end { display: contents; }
-  #add, #save { flex: 1 1 40%; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
-  .name { order: 1; flex: 1 1 50%; min-width: 0; display: flex; align-items: center; gap: 6px; }
-  .name input { flex: 1; width: 0; min-width: 0; }
+  #viewer { width: 100vw; border: 0; }
+  .viewhead { padding: 8px 12px; }
+  #viewPages { padding: 12px; }
+  #add, #preview, #save { flex: 1 1 26%; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
+  .name { order: 1; flex: 1 1 50%; }
+  .name input { width: 0; min-width: 0; }
   #lang { order: 2; flex: 0 1 120px; min-width: 0; padding: 5px; }
   /* Tools within thumb reach. */
   #tools { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; gap: 4px;
@@ -213,6 +227,7 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   <div class="group end">
     <select id="lang" aria-label="Language"></select>
     <label class="name">Name <input id="name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
+    <button id="preview">Preview</button>
     <button id="save" class="primary">Download PDF</button>
   </div>
 </header>
@@ -308,6 +323,15 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
       </div>
     </form>
   </div>
+</dialog>
+
+<dialog id="viewer" aria-labelledby="viewTitle">
+  <div class="viewhead">
+    <h2 id="viewTitle">Preview</h2>
+    <button type="button" id="viewSave" class="primary">Download PDF</button>
+    <button type="button" id="viewClose">Close</button>
+  </div>
+  <div id="viewPages" tabindex="0" autofocus role="region" aria-labelledby="viewTitle"></div>
 </dialog>
 
 <dialog id="signer" aria-labelledby="signTitle">
@@ -413,6 +437,9 @@ const TEXTS = [
   ['Undo', 'Annuler', 'Rückgängig', 'Deshacer', 'Annulla', 'Anular', 'Ongedaan maken'],
   ['Name', 'Nom', 'Name', 'Nombre', 'Nome', 'Nome', 'Naam'],
   ['Download PDF', 'Télécharger le PDF', 'PDF herunterladen', 'Descargar PDF', 'Scarica PDF', 'Transferir PDF', 'PDF downloaden'],
+  ['Preview', 'Aperçu', 'Vorschau', 'Vista previa', 'Anteprima', 'Pré-visualizar', 'Voorbeeld'],
+  ['Close', 'Fermer', 'Schließen', 'Cerrar', 'Chiudi', 'Fechar', 'Sluiten'],
+  ['Page {n}', 'Page {n}', 'Seite {n}', 'Página {n}', 'Pagina {n}', 'Página {n}', 'Pagina {n}'],
   ['-edited', '-modifié', '-bearbeitet', '-editado', '-modificato', '-editado', '-bewerkt'],
   // Page list
   ['Drop PDFs or images here', 'Déposez ici des PDF ou des images', 'PDFs oder Bilder hier ablegen', 'Suelta aquí archivos PDF o imágenes', 'Trascina qui PDF o immagini', 'Largue aqui PDF ou imagens', 'Sleep PDF’s of afbeeldingen hierheen'],
@@ -428,7 +455,7 @@ const TEXTS = [
   ['Text / signature / image', 'Texte / signature / image', 'Text / Unterschrift / Bild', 'Texto / firma / imagen', 'Testo / firma / immagine', 'Texto / assinatura / imagem', 'Tekst / handtekening / afbeelding'],
   ['Add text, a signature or an image to the page', 'Ajouter du texte, une signature ou une image sur la page', 'Text, Unterschrift oder Bild zur Seite hinzufügen', 'Añadir texto, una firma o una imagen a la página', 'Aggiungi testo, una firma o un’immagine alla pagina', 'Adicionar texto, uma assinatura ou uma imagem à página', 'Tekst, een handtekening of een afbeelding aan de pagina toevoegen'],
   ['(p. {n})', '(p. {n})', '(S. {n})', '(pág. {n})', '(pag. {n})', '(pág. {n})', '(p. {n})'],
-  ['Click to select, drag to move', 'Cliquer pour sélectionner, glisser pour déplacer', 'Klicken zum Auswählen, ziehen zum Verschieben', 'Haz clic para seleccionar, arrastra para mover', 'Fai clic per selezionare, trascina per spostare', 'Clique para selecionar, arraste para mover', 'Klik om te kiezen, sleep om te verplaatsen'],
+  ['Click to select, double-click to crop, drag to move', 'Cliquer pour sélectionner, double-cliquer pour recadrer, glisser pour déplacer', 'Klicken zum Auswählen, doppelklicken zum Zuschneiden, ziehen zum Verschieben', 'Haz clic para seleccionar, doble clic para recortar, arrastra para mover', 'Fai clic per selezionare, doppio clic per ritagliare, trascina per spostare', 'Clique para selecionar, duplo clique para recortar, arraste para mover', 'Klik om te kiezen, dubbelklik om bij te snijden, sleep om te verplaatsen'],
   ['Select page {n}', 'Sélectionner la page {n}', 'Seite {n} auswählen', 'Seleccionar la página {n}', 'Seleziona la pagina {n}', 'Selecionar a página {n}', 'Pagina {n} kiezen'],
   ['1 page.', '1 page.', '1 Seite.', '1 página.', '1 pagina.', '1 página.', '1 pagina.'],
   ['{n} pages.', '{n} pages.', '{n} Seiten.', '{n} páginas.', '{n} pagine.', '{n} páginas.', '{n} pagina’s.'],
@@ -877,6 +904,8 @@ function makeCard(id) {
   const li = document.createElement('li');
   li.className = 'card'; li.draggable = true;
   const thumb = button('', '', e => select(id, e.shiftKey), 'thumb');
+  // The two clicks select then deselect, so the selection is left as it was.
+  thumb.ondblclick = e => { if (!e.shiftKey) openEditor(id, 'content'); };
   thumb.append(document.createElement('canvas'));
   const cap = document.createElement('div');
   cap.className = 'cap';
@@ -904,7 +933,7 @@ function makeCard(id) {
 function render() {
   const ids = new Set(pages.map(p => p.id));
   selected = new Set([...selected].filter(id => ids.has(id)));
-  for (const [id, li] of cards) if (!ids.has(id)) { watcher.unobserve(li); cards.delete(id); }
+  for (const [id, li] of cards) if (!ids.has(id)) { watcher.unobserve(li); li.remove(); cards.delete(id); }
   const focus = document.activeElement;
   const nodes = pages.map((p, i) => {
     let li = cards.get(p.id);
@@ -922,18 +951,20 @@ function render() {
     cap.textContent = cap.title = p.src.name + (p.kind === 'pdf' ? ` ${t('(p. {n})', { n: p.index + 1 })}` : '');
     const on = selected.has(p.id), thumb = li.querySelector('.thumb');
     li.dataset.sel = on;
-    thumb.title = t('Click to select, drag to move');
+    thumb.title = t('Click to select, double-click to crop, drag to move');
     thumb.setAttribute('aria-label', t('Select page {n}', { n: i + 1 }));
     thumb.setAttribute('aria-pressed', on);
     return li;
   });
-  $('pages').replaceChildren(...nodes);
+  // Only cards that change place are touched: emptying the list, even briefly, would scroll the window back to the top.
+  const list = $('pages');
+  nodes.forEach((li, i) => { if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null); });
   if (focus?.isConnected && focus !== document.activeElement) focus.focus({ preventScroll: true });
 
   const n = pages.length, s = selected.size;
   $('empty').hidden = n > 0;
   $('rotL').disabled = $('rotR').disabled = $('selAll').disabled = !n;
-  $('save').disabled = !n || busy > 0;
+  $('save').disabled = $('preview').disabled = !n || busy > 0;
   $('del').disabled = !s;
   $('undo').disabled = !history.length;
   $('selAll').textContent = n && s === n ? t('Select none') : t('Select all');
@@ -962,6 +993,7 @@ function showErrors(list) {
 /* ---------- Drag and drop (pages and files) ---------- */
 
 let dragging = null, dropAt = null;
+const inDialog = () => $('editor').open || $('viewer').open;
 function clearMarks() { for (const li of cards.values()) li.classList.remove('before', 'after'); }
 function endDrag() {
   dragging = dropAt = null;
@@ -973,7 +1005,7 @@ document.addEventListener('dragover', e => {
   const isFiles = e.dataTransfer.types.includes('Files') && !dragging;
   if (!isFiles && !dragging) return;
   e.preventDefault();
-  if ($('editor').open) { e.dataTransfer.dropEffect = 'none'; return; }
+  if (inDialog()) { e.dataTransfer.dropEffect = 'none'; return; }
   document.body.classList.toggle('dropping', isFiles);
   const li = e.target.closest?.('.card');
   if (!li) { if (isFiles && !e.target.closest?.('#pages')) { clearMarks(); dropAt = null; } return; }
@@ -988,7 +1020,7 @@ document.addEventListener('drop', e => {
   e.preventDefault();
   const ids = dragging, at = dropAt;
   endDrag();
-  if ($('editor').open) return;
+  if (inDialog()) return;
   if (ids) { if (at !== null) move(ids, at); }
   else addFiles(e.dataTransfer.files, at ?? pages.length);
 });
@@ -1161,19 +1193,23 @@ async function buildPdf() {
   return out.save();
 }
 
+function download(bytes) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = ($('name').value.trim().replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'document') + '.pdf';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 async function save() {
   busy++;
-  $('save').disabled = true;
+  $('save').disabled = $('preview').disabled = true;
   status(t('Creating the PDF…'));
   showErrors([]);
   const snapshot = pages;
   try {
-    const url = URL.createObjectURL(new Blob([await buildPdf()], { type: 'application/pdf' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = ($('name').value.trim().replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'document') + '.pdf';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    download(await buildPdf());
     if (pages === snapshot) dirty = false;
   } catch (e) {
     console.error(e);
@@ -1182,6 +1218,71 @@ async function save() {
   busy--;
   render();
 }
+
+/* ---------- Preview ---------- */
+
+// Shows the exported file itself, so that the preview matches the download exactly.
+let shown = null; // { bytes, doc, seen } while the preview is open
+async function preview() {
+  const me = shown = { bytes: null, doc: null, seen: null }, list = $('viewPages');
+  showErrors([]);
+  list.textContent = t('Creating the PDF…');
+  $('viewSave').disabled = true;
+  $('viewer').showModal();
+  try {
+    const bytes = await buildPdf();
+    if (shown !== me) return; // closed in the meantime
+    const doc = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    if (shown !== me) { doc.destroy(); return; }
+    Object.assign(me, { bytes, doc });
+  } catch (e) {
+    if (shown !== me) return;
+    console.error(e);
+    $('viewer').close();
+    showErrors([t('The PDF could not be created: {error}', { error: e.message })]);
+    return;
+  }
+  // Only the pages near the visible area are kept drawn, to spare memory on long documents.
+  me.seen = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      target.near = isIntersecting;
+      if (isIntersecting) queue = queue.then(() => drawSheet(me, target)); else target.replaceChildren();
+    }
+  }, { root: list, rootMargin: '100% 0px' });
+  list.replaceChildren(...pages.map((p, i) => {
+    const el = document.createElement('div'), [W, H] = sheetSize(p);
+    el.className = 'sheet'; el.index = i;
+    el.style.aspectRatio = `${W} / ${H}`;
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', t('Page {n}', { n: i + 1 }));
+    return el;
+  }));
+  list.scrollTop = 0;
+  for (const el of list.children) me.seen.observe(el);
+  $('viewSave').disabled = false;
+}
+async function drawSheet(me, el) {
+  if (shown !== me || !el.near || el.firstChild) return;
+  try {
+    const size = Math.min(2400, Math.max(el.clientWidth, el.clientHeight) * (devicePixelRatio || 1));
+    const c = await renderPdf({ src: { view: me.doc }, index: el.index }, size);
+    if (shown === me && el.near) el.replaceChildren(c);
+  } catch (e) {
+    if (shown !== me) return;
+    console.error(e);
+    el.textContent = t('Preview unavailable');
+  }
+}
+$('preview').onclick = preview;
+$('viewClose').onclick = () => $('viewer').close();
+$('viewSave').onclick = () => { download(shown.bytes); dirty = false; };
+$('viewer').onclose = () => {
+  if ($('viewer').open) return; // reopened at once
+  shown?.seen?.disconnect();
+  shown?.doc?.destroy();
+  shown = null;
+  $('viewPages').replaceChildren();
+};
 
 /* ---------- Page editor ---------- */
 
@@ -1712,7 +1813,7 @@ $('selAll').onclick = () => { selected = selected.size === pages.length ? new Se
 $('undo').onclick = undo;
 $('save').onclick = save;
 document.addEventListener('keydown', e => {
-  if ($('editor').open || e.target.matches('input, select')) return;
+  if (inDialog() || e.target.matches('input, select')) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if (e.key === 'Delete' && selected.size) remove(selected);
 });
