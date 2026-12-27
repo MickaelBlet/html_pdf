@@ -29,7 +29,7 @@ To merge documents, just add more files. New pages go at the end, unless you dro
 
 ## Change the language
 
-Choose a language from the list at the top of the main screen: English, Français, Deutsch, Español, Italiano, Português or Nederlands. The change is immediate and keeps your pages. The browser remembers your choice for next time, unless its storage is blocked.
+Choose a language from the list above the pages, on the right: English, Français, Deutsch, Español, Italiano, Português or Nederlands. The change is immediate and keeps your pages. The browser remembers your choice for next time, unless its storage is blocked.
 
 ## Main screen
 
@@ -38,7 +38,7 @@ Choose a language from the list at the top of the main screen: English, Françai
 | No. | Control | What it does |
 | --- | --- | --- |
 | 1 | **Add PDF / images** | Adds files at the end of the document. |
-| 2 | **⟲ Left**, **⟳ Right** | Rotates by 90° left or right. Applies to the selected pages, or to **all pages if none is selected**. |
+| 2 | **⟲**, **⟳** (**⟲ Left**, **⟳ Right** when there is room) | Rotates by 90° left or right. Applies to the selected pages, or to **all pages if none is selected**. |
 | 3 | **Delete** | Deletes the selected pages. |
 | 4 | **Select all** | Selects all pages. Becomes **Select none** when all are selected. |
 | 5 | **Undo** | Undoes the last change, up to 100 steps. |
@@ -172,7 +172,7 @@ Enter a name in **Name**, then click **Download PDF**. The original files are ne
 
 ![Phone layout: page list, signature pad and element editor](images/phone.png)
 
-The layout adapts to small screens: the page tools move to the bottom and the editors take the full screen.
+The layout adapts to small screens and narrow windows: the page tools move to the bottom. On a phone, the editors take the full screen.
 
 To place text, a signature or an image precisely:
 

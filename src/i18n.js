@@ -9,8 +9,7 @@ const TEXTS = [
   ['Language', 'Langue', 'Sprache', 'Idioma', 'Lingua', 'Idioma', 'Taal'],
   // Main toolbar
   ['Add PDF / images', 'Ajouter PDF / images', 'PDF / Bilder hinzufügen', 'Añadir PDF / imágenes', 'Aggiungi PDF / immagini', 'Adicionar PDF / imagens', 'PDF / afbeeldingen toevoegen'],
-  ['⟲ Left', '⟲ Gauche', '⟲ Links', '⟲ Izquierda', '⟲ Sinistra', '⟲ Esquerda', '⟲ Links'],
-  ['⟳ Right', '⟳ Droite', '⟳ Rechts', '⟳ Derecha', '⟳ Destra', '⟳ Direita', '⟳ Rechts'],
+  ['Right', 'Droite', 'Rechts', 'Derecha', 'Destra', 'Direita', 'Rechts'],
   ['Rotate 90° left', 'Pivoter de 90° à gauche', 'Um 90° nach links drehen', 'Girar 90° a la izquierda', 'Ruota di 90° a sinistra', 'Rodar 90° para a esquerda', '90° linksom draaien'],
   ['Rotate 90° right', 'Pivoter de 90° à droite', 'Um 90° nach rechts drehen', 'Girar 90° a la derecha', 'Ruota di 90° a destra', 'Rodar 90° para a direita', '90° rechtsom draaien'],
   ['Delete', 'Supprimer', 'Löschen', 'Eliminar', 'Elimina', 'Eliminar', 'Verwijderen'],

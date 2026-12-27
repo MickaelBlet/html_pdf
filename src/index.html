@@ -14,20 +14,22 @@
   <button id="add" class="primary">Add PDF / images</button>
   <input id="files" type="file" multiple hidden accept="application/pdf,.pdf,image/*">
   <div class="group" id="tools">
-    <button id="rotL" title="Rotate 90° left">⟲ Left</button>
-    <button id="rotR" title="Rotate 90° right">⟳ Right</button>
+    <button id="rotL" title="Rotate 90° left" aria-label="Rotate 90° left">⟲<span> Left</span></button>
+    <button id="rotR" title="Rotate 90° right" aria-label="Rotate 90° right">⟳<span> Right</span></button>
     <button id="del">Delete</button>
     <button id="selAll">Select all</button>
     <button id="undo" title="Ctrl+Z">Undo</button>
   </div>
   <div class="group end">
-    <select id="lang" aria-label="Language"></select>
-    <label class="name">Name <input id="name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
+    <label class="name"><b>Name</b> <input id="name" aria-label="Name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
     <button id="preview">Preview</button>
     <button id="save" class="primary">Download PDF</button>
   </div>
 </header>
-<p id="status" role="status"></p>
+<div class="info">
+  <p id="status" role="status"></p>
+  <select id="lang" aria-label="Language"></select>
+</div>
 <ul id="errors" role="alert" hidden></ul>
 
 <main>
