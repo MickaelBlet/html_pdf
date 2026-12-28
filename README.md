@@ -44,6 +44,7 @@ In every case, documents are processed on the phone and nothing is sent.
 | Undo | **Undo** | Or Ctrl+Z. |
 | Preview | **Preview** | Shows the final PDF, exactly as it will be downloaded. |
 | Export | **Download PDF** | Downloads the result under the name in the **Name** field. |
+| Keep the work | **Keep in this browser** | Off by default. When ticked, the document is stored in the browser (IndexedDB) and comes back after a reload. Unticking erases it. |
 
 | Straighten a scan | Add text and a signature |
 | --- | --- |

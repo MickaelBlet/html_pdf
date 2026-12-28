@@ -60,6 +60,8 @@ button:has(> .i) { display: inline-flex; align-items: center; justify-content: c
 .info { display: flex; gap: 12px; align-items: center; margin: 10px 20px 0; }
 #lang { min-height: 32px; padding: 3px 8px; }
 #status { flex: 1; margin: 0; color: var(--soft); min-height: 21px; }
+#keepBox { display: flex; gap: 6px; align-items: center; color: var(--soft); cursor: pointer; }
+#keepBox[hidden] { display: none; }
 #errors { margin: 8px 20px 0; padding-left: 20px; color: var(--bad); }
 
 main { flex: 1; display: flex; flex-direction: column; padding: 12px 20px 40px; }

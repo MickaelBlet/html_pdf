@@ -53,6 +53,12 @@ function exifOrientation(b) {
 }
 
 async function loadPdf(bytes, name) {
+  const src = await openPdf(bytes, name);
+  return src.lib.getPageIndices().map(index => ({
+    ...place({ id: nextId++, kind: 'pdf', src, index, margin: 0, mode: 'fit', turn: 0, angle: 0, items: [] }), mode: 'free' }));
+}
+// The original bytes are kept so the document can be stored in the browser.
+async function openPdf(bytes, name) {
   let lib;
   try {
     lib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
@@ -63,9 +69,7 @@ async function loadPdf(bytes, name) {
   // isEvalSupported:false neutralises CVE-2024-4367 (code execution from a malicious font).
   const view = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise
     .catch(() => { throw new Error(t('unreadable or damaged PDF.')); });
-  const src = { name, lib, view, thumbs: [], sizes: lib.getPages().map(pageSize) };
-  return lib.getPageIndices().map(index => ({
-    ...place({ id: nextId++, kind: 'pdf', src, index, margin: 0, mode: 'fit', turn: 0, angle: 0, items: [] }), mode: 'free' }));
+  return { name, bytes, lib, view, thumbs: [], sizes: lib.getPages().map(pageSize) };
 }
 
 // Visible area of a page (CropBox clipped to the MediaBox) and its size once displayed.
@@ -145,13 +149,16 @@ async function decodeImage(file, bytes, type, noHtml) {
     bytes = await canvasBytes(c, mime);
     if (type !== 'jpg') type = 'png';
   }
-  // Reduced copy: enough for previews, and avoids redrawing a full-size photo.
-  const k = Math.min(1, 1400 / Math.max(w, h));
-  const preview = document.createElement('canvas');
-  preview.width = Math.max(1, Math.round(w * k)); preview.height = Math.max(1, Math.round(h * k));
-  preview.getContext('2d').drawImage(img, 0, 0, preview.width, preview.height);
+  const preview = reduced(img, w, h);
   if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
   return { name: file.name, bytes, type, w, h, preview };
+}
+// Reduced copy: enough for previews, and avoids redrawing a full-size photo.
+function reduced(img, w, h) {
+  const k = Math.min(1, 1400 / Math.max(w, h)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c;
 }
 async function loadImage(file, bytes, type) {
   const src = await readImage(file, bytes, type);
@@ -300,6 +307,7 @@ function commit(change) {
   if (history.length > 100) history.shift();
   change();
   dirty = true;
+  keepSoon();
   render();
 }
 function rotate(ids, deg) { commit(() => { pages = pages.map(p => ids.has(p.id) ? rotatePage(p, deg) : p); }); }
@@ -314,6 +322,7 @@ function undo() {
   if (!history.length) return;
   pages = history.pop();
   dirty = true;
+  keepSoon();
   render();
 }
 const targets = () => selected.size ? selected : new Set(pages.map(p => p.id));
@@ -1127,6 +1136,7 @@ $('signOk').onclick = async () => {
   drawStrokes(ctx);
   $('signer').close();
   lastSign = { name: 'signature', type: 'png', bytes: await canvasBytes(c), w: c.width, h: c.height, preview: c };
+  keepSoon();
   addPicture(lastSign, 0.3);
 };
 
@@ -1354,7 +1364,110 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Delete' && selected.size) remove(selected);
 });
 window.addEventListener('resize', () => { if ($('editor').open) updateView(); if ($('signer').open) showPad(); });
-window.addEventListener('beforeunload', e => { if (dirty && pages.length) e.preventDefault(); });
+window.addEventListener('beforeunload', e => { if (dirty && pages.length && (!keeping || keepPending)) e.preventDefault(); });
+$('name').addEventListener('input', keepSoon);
+
+/* ---------- Browser storage (optional, off by default) ---------- */
+
+// When enabled, the document is kept in IndexedDB and comes back on the next visit.
+// Each file is written once in `files`; `state` holds the pages, which refer to files by key.
+let keeping = false, keepTimer = 0, keepPending = 0, keepChain = Promise.resolve(), keyCount = 0;
+try { keeping = localStorage.getItem('html_pdf.keep') === '1'; } catch { /* storage blocked */ }
+const srcKeys = new WeakMap(), stored = new Set(); // keys of the files already in the database
+const srcKey = src => { if (!srcKeys.has(src)) srcKeys.set(src, `${Date.now().toString(36)}-${keyCount++}`); return srcKeys.get(src); };
+const settled = r => new Promise((ok, fail) => { r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
+
+async function keptDb(mode, fn) {
+  const open = indexedDB.open('html_pdf', 1);
+  open.onupgradeneeded = () => { open.result.createObjectStore('files'); open.result.createObjectStore('state'); };
+  const db = await settled(open);
+  try {
+    const tx = db.transaction(['files', 'state'], mode), out = fn(tx.objectStore('files'), tx.objectStore('state'));
+    await new Promise((ok, fail) => { tx.oncomplete = ok; tx.onerror = tx.onabort = () => fail(tx.error); });
+    return out;
+  } finally { db.close(); }
+}
+function keepSoon() {
+  if (!keeping) return;
+  if (!keepTimer) keepPending++;
+  clearTimeout(keepTimer);
+  keepTimer = setTimeout(keepNow, 400);
+}
+function keepNow() {
+  if (keepTimer) { clearTimeout(keepTimer); keepTimer = 0; keepPending--; }
+  keepPending++;
+  keepChain = keepChain.then(writeKept).catch(e => {
+    console.error(e);
+    showErrors([t('The document could not be kept in this browser: {error}', { error: e.message })]);
+  }).finally(() => keepPending--);
+}
+async function writeKept() {
+  if (!keeping) return;
+  const used = new Map();
+  const ref = src => { const k = srcKey(src); used.set(k, src); return k; };
+  const strip = ({ src, ...o }) => src ? { ...o, src: ref(src) } : o;
+  const state = { name: $('name').value, pages: pages.map(p => ({ ...strip(p), items: p.items.map(strip) })), sign: lastSign && ref(lastSign) };
+  const added = [...used].filter(([k]) => !stored.has(k)), gone = [...stored].filter(k => !used.has(k));
+  await keptDb('readwrite', (files, st) => {
+    for (const [k, s] of added) files.put(s.lib ? { pdf: true, name: s.name, bytes: s.bytes }
+      : { name: s.name, bytes: s.bytes, type: s.type, w: s.w, h: s.h }, k);
+    for (const k of gone) files.delete(k);
+    st.put(state, 'doc');
+  });
+  for (const [k] of added) stored.add(k);
+  for (const k of gone) stored.delete(k);
+}
+function forgetKept() {
+  keepChain = keepChain.then(() => keptDb('readwrite', (files, st) => { files.clear(); st.clear(); }))
+    .then(() => stored.clear(), console.error);
+}
+async function restoreKept() {
+  busy++;
+  status(t('Restoring the saved document…'));
+  try {
+    const [state, keys, files] = await keptDb('readonly', (f, st) => Promise.all([settled(st.get('doc')), settled(f.getAllKeys()), settled(f.getAll())]));
+    keys.forEach(k => stored.add(k));
+    const data = new Map(keys.map((k, i) => [k, files[i]])), made = new Map();
+    const get = k => {
+      if (!made.has(k)) made.set(k, (async () => {
+        const d = data.get(k);
+        if (!d) throw new Error(t('a stored file is missing.'));
+        const s = d.pdf ? await openPdf(d.bytes, d.name) : await reopenImage(d);
+        srcKeys.set(s, k);
+        return s;
+      })());
+      return made.get(k);
+    };
+    const back = async ({ src, ...o }) => src ? { ...o, src: await get(src) } : o;
+    const restored = [];
+    for (const p of state?.pages ?? []) restored.push({ ...await back(p), id: nextId++, items: await Promise.all(p.items.map(back)) });
+    if (state?.sign) lastSign = await get(state.sign);
+    if (restored.length) {
+      if (!pages.length) $('name').value = state.name;
+      pages = [...restored, ...pages];
+    }
+  } catch (e) {
+    console.error(e);
+    showErrors([t('The saved document could not be restored: {error}', { error: e.message })]);
+  }
+  busy--;
+  render();
+}
+async function reopenImage(d) {
+  const img = new Image(), url = URL.createObjectURL(new Blob([d.bytes], { type: d.type === 'jpg' ? 'image/jpeg' : 'image/png' }));
+  img.src = url;
+  try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+  return { name: d.name, bytes: d.bytes, type: d.type, w: d.w, h: d.h, preview: reduced(img, d.w, d.h) };
+}
+$('keep').checked = keeping;
+$('keepBox').hidden = !window.indexedDB;
+$('keep').onchange = () => {
+  keeping = $('keep').checked;
+  try { keeping ? localStorage.setItem('html_pdf.keep', '1') : localStorage.removeItem('html_pdf.keep'); } catch { /* not remembered */ }
+  if (keeping) keepNow();
+  else { clearTimeout(keepTimer); if (keepTimer) { keepTimer = 0; keepPending--; } forgetKept(); }
+};
+window.addEventListener('pagehide', () => { if (keepTimer) keepNow(); });
 
 /* ---------- Language ---------- */
 
@@ -1374,3 +1487,4 @@ $('lang').onchange = () => {
   try { localStorage.setItem('html_pdf.lang', lang); } catch { /* not remembered */ }
 };
 setLang(lang);
+if (keeping && window.indexedDB) keepChain = restoreKept(); // writes wait for it
