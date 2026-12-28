@@ -58,6 +58,7 @@ const TEXTS = [
   // Editors
   ['Zoom in', 'Zoom avant', 'Vergrößern', 'Acercar', 'Ingrandisci', 'Ampliar', 'Inzoomen'],
   ['Zoom out', 'Zoom arrière', 'Verkleinern', 'Alejar', 'Riduci', 'Reduzir', 'Uitzoomen'],
+  ['Reset zoom', 'Réinitialiser le zoom', 'Zoom zurücksetzen', 'Restablecer el zoom', 'Reimposta lo zoom', 'Repor o zoom', 'Zoom herstellen'],
   ['Show the whole page', 'Voir toute la page', 'Ganze Seite anzeigen', 'Ver toda la página', 'Mostra tutta la pagina', 'Ver a página inteira', 'Hele pagina tonen'],
   ['Enlarge the page area', 'Agrandir la zone de la page', 'Seitenbereich vergrößern', 'Ampliar la zona de la página', 'Ingrandisci l’area della pagina', 'Ampliar a área da página', 'Paginagebied vergroten'],
   ['Straighten page', 'Redresser la page', 'Seite ausrichten', 'Enderezar la página', 'Raddrizza la pagina', 'Endireitar a página', 'Pagina rechtzetten'],

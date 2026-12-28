@@ -30,6 +30,31 @@ button { cursor: pointer; white-space: nowrap; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* Icons: drawn with the text colour, before the label. */
+.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+button:has(> .i) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* Each action has its colour: add green, rotate blue, delete red, select violet, undo amber, preview pink,
+   move cyan, straighten / crop indigo. */
+:root { --add: #1d7a3b; --turn: #2459b8; --sel: #6a42bd; --back: #965700; --look: #a3306f; --move: #0d6b7a; --edit: #4049b0; }
+@media (prefers-color-scheme: dark) {
+  :root { --add: #74d396; --turn: #8fb5ff; --sel: #c6a9ff; --back: #f2b65e; --look: #f39bcd; --move: #74d0dd; --edit: #a9b1ff; }
+}
+#rotL, #rotR, #imgL, #imgR, .t-turn { --tone: var(--turn); }
+.t-move { --tone: var(--move); }
+.t-edit { --tone: var(--edit); }
+.t-note { --tone: var(--add); }
+#del, #delItem, .t-del { --tone: var(--bad); }
+#selAll { --tone: var(--sel); }
+#undo { --tone: var(--back); }
+#preview { --tone: var(--look); }
+#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #preview, .tone {
+  color: var(--tone); border-color: color-mix(in srgb, var(--tone) 45%, var(--line));
+  background: color-mix(in srgb, var(--tone) 8%, var(--panel));
+}
+:is(#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #preview, .tone):hover:not(:disabled) {
+  border-color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, var(--panel));
+}
+#add { background: var(--add); border-color: var(--add); color: var(--on-accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px 16px; align-items: center;
@@ -44,7 +69,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .name input { flex: 1; width: 150px; min-width: 110px; text-overflow: ellipsis; background: var(--bg); }
 
 .info { display: flex; gap: 12px; align-items: center; margin: 10px 20px 0; }
-#lang { margin-left: auto; min-height: 32px; padding: 3px 8px; }
+#lang { min-height: 32px; padding: 3px 8px; }
 #status { flex: 1; margin: 0; color: var(--soft); min-height: 21px; }
 #errors { margin: 8px 20px 0; padding-left: 20px; color: var(--bad); }
 
@@ -78,9 +103,9 @@ body.dropping #empty, body.dropping main { background: color-mix(in srgb, var(--
 #viewer[open] { display: flex; flex-direction: column; }
 .viewhead { display: flex; gap: 8px; align-items: center; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .viewhead h2 { flex: 1; margin: 0; font-size: 18px; }
-#viewPages { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px; }
+#viewPages { flex: 1; min-height: 0; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; padding: 20px; }
 #viewPages:focus-visible { outline-offset: -3px; }
-.sheet { width: 100%; max-width: 900px; margin: 0 auto 20px; background: #fff; color: #56636d; box-shadow: 0 1px 6px rgb(0 0 0 / .35); }
+.sheet { width: calc(100% * var(--zoom, 1)); max-width: calc(900px * var(--zoom, 1)); margin: 0 auto 20px; background: #fff; color: #56636d; box-shadow: 0 1px 6px rgb(0 0 0 / .35); }
 .sheet canvas { display: block; width: 100%; height: 100%; }
 dialog { color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
@@ -110,9 +135,10 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 #box i[data-c=ne] { left: 100%; top: 0; cursor: nesw-resize; }
 #box i[data-c=sw] { left: 0; top: 100%; cursor: nesw-resize; }
 #box i[data-c=se] { left: 100%; top: 100%; cursor: nwse-resize; }
-#viewbar { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: flex; gap: 4px; }
-#viewbar button { min-width: 38px; padding: 4px 8px; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
-#zoomFit { min-width: 60px; font-variant-numeric: tabular-nums; }
+#viewbar, .zoombar { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: flex; gap: 4px; }
+#viewZoom { right: 24px; bottom: 16px; }
+:is(#viewbar, .zoombar) button { min-width: 38px; padding: 4px 8px; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+#zoomFit, #viewFit { min-width: 60px; font-variant-numeric: tabular-nums; }
 #wide[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* Enlarged page area: settings are hidden, Cancel and Apply remain. */
 #editor.wide .ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
@@ -170,9 +196,9 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .check input { width: 22px; height: 22px; flex: none; }
   #box i::before { content: ""; position: absolute; inset: -13px; }
   /* Stacked beside the page rather than over it. */
-  #viewbar { flex-direction: column-reverse; right: 6px; bottom: 6px; }
-  #viewbar button { min-width: 44px; width: 52px; padding: 2px; }
-  #zoomFit { font-size: 14px; }
+  #viewbar, .zoombar { flex-direction: column-reverse; right: 6px; bottom: 6px; }
+  :is(#viewbar, .zoombar) button { min-width: 44px; width: 52px; padding: 2px; }
+  #zoomFit, #viewFit { font-size: 14px; }
   /* Move handle beside the element, so the finger does not hide it. */
   .annot #box::before { content: ""; position: absolute; inset: -14px; }
   .annot #box.tiny i { --out: 14px; }
@@ -182,31 +208,37 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .thumb { -webkit-touch-callout: none; user-select: none; }
 }
 /* The bar stays on one line in every language: it gets more compact, then the page tools move to the bottom. */
-@media (max-width: 1500px) and (min-width: 1101px) { #tools span { display: none; } }
-@media (max-width: 1400px) { .bar h1, .name b { display: none; } }
-@media (max-width: 1250px) and (min-width: 1101px) {
+@media (max-width: 1850px) and (min-width: 1471px) { #tools span { display: none; } }
+@media (max-width: 1700px) { .bar h1, .name b { display: none; } }
+@media (max-width: 1550px) and (min-width: 1471px) {
   .bar { gap: 12px; }
   .bar button { padding: 5px 8px; }
   .name span { display: none; }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1470px) {
   #tools { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; justify-content: center; gap: 6px;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
   #tools button { min-width: 110px; }
   main { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
-@media (max-width: 760px) {
+/* The bar wraps: actions on the first line, file name and language on the second. */
+@media (max-width: 960px) {
   .bar { flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
   .name b { display: inline; }
+  .bar .end { display: contents; }
+  #add, #preview, #save { flex: 1 1 26%; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
+  .name { order: 1; flex: 1 1 50%; }
+  #lang { order: 1; }
+  .name input { width: 0; min-width: 0; }
+}
+@media (max-width: 760px) {
   #tools { justify-content: stretch; gap: 4px; }
   #tools button { min-width: auto; padding: 2px; font-size: 12px; line-height: 1.25; white-space: normal; }
-  .bar .end { display: contents; }
+  #tools button { flex-direction: column; gap: 1px; }
+  #add .i, #preview .i, #save .i { display: none; }
   #viewer { width: 100vw; border: 0; }
   .viewhead { padding: 8px 12px; }
   #viewPages { padding: 12px; }
-  #add, #preview, #save { flex: 1 1 26%; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
-  .name { order: 1; flex: 1 1 100%; }
-  .name input { width: 0; min-width: 0; }
   .info { margin: 8px 12px 0; }
   #errors { margin: 8px 12px 0; }
   main { padding: 10px 12px calc(84px + env(safe-area-inset-bottom)); }
@@ -230,26 +262,38 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
 </style>
 </head>
 <body>
+<svg hidden>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></symbol>
+  <symbol id="i-rotL" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-rotR" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-del" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-all" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+</svg>
 <header class="bar">
   <h1>PDF editor</h1>
-  <button id="add" class="primary">Add PDF / images</button>
+  <button id="add" class="primary"><svg class="i" aria-hidden="true"><use href="#i-add"/></svg>Add PDF / images</button>
   <input id="files" type="file" multiple hidden accept="application/pdf,.pdf,image/*,.svg">
   <div class="group" id="tools">
-    <button id="rotL" title="Rotate 90° left" aria-label="Rotate 90° left">⟲<span> Left</span></button>
-    <button id="rotR" title="Rotate 90° right" aria-label="Rotate 90° right">⟳<span> Right</span></button>
-    <button id="del">Delete</button>
-    <button id="selAll">Select all</button>
-    <button id="undo" title="Ctrl+Z">Undo</button>
+    <button id="rotL" title="Rotate 90° left" aria-label="Rotate 90° left"><svg class="i" aria-hidden="true"><use href="#i-rotL"/></svg><span>Left</span></button>
+    <button id="rotR" title="Rotate 90° right" aria-label="Rotate 90° right"><svg class="i" aria-hidden="true"><use href="#i-rotR"/></svg><span>Right</span></button>
+    <button id="del"><svg class="i" aria-hidden="true"><use href="#i-del"/></svg>Delete</button>
+    <button id="selAll"><svg class="i" aria-hidden="true"><use href="#i-all"/></svg>Select all</button>
+    <button id="undo" title="Ctrl+Z"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
   </div>
   <div class="group end">
     <label class="name"><b>Name</b> <input id="name" aria-label="Name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
-    <button id="preview">Preview</button>
-    <button id="save" class="primary">Download PDF</button>
+    <button id="preview"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Preview</button>
+    <button id="save" class="primary"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg>Download PDF</button>
+    <select id="lang" aria-label="Language"></select>
   </div>
 </header>
 <div class="info">
   <p id="status" role="status"></p>
-  <select id="lang" aria-label="Language"></select>
 </div>
 <ul id="errors" role="alert" hidden></ul>
 
@@ -301,7 +345,7 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
         </div>
       </div>
       <label data-for="pic" class="check"><input id="multiply" type="checkbox"> Transparent white background (scanned signature, stamp)</label>
-      <button data-for="item" type="button" id="delItem">Delete this element</button>
+      <button data-for="item" type="button" id="delItem"><svg class="i" aria-hidden="true"><use href="#i-del"/></svg>Delete this element</button>
       <fieldset class="seg" data-for="sheet"><legend>Page orientation</legend>
         <label><input type="radio" name="orient" value="portrait"><span>Portrait</span></label>
         <label><input type="radio" name="orient" value="landscape"><span>Landscape</span></label>
@@ -337,8 +381,8 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
       <label class="check" id="allRow"><input type="checkbox" id="all"> Same format, orientation and margin for all images</label>
       </div>
       <div class="two foot">
-        <button type="button" id="cancel">Cancel</button>
-        <button type="button" id="ok" class="primary">Apply</button>
+        <button type="button" id="cancel"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg>Cancel</button>
+        <button type="button" id="ok" class="primary"><svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>Apply</button>
       </div>
     </form>
   </div>
@@ -347,10 +391,15 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
 <dialog id="viewer" aria-labelledby="viewTitle">
   <div class="viewhead">
     <h2 id="viewTitle">Preview</h2>
-    <button type="button" id="viewSave" class="primary">Download PDF</button>
-    <button type="button" id="viewClose">Close</button>
+    <button type="button" id="viewSave" class="primary"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg>Download PDF</button>
+    <button type="button" id="viewClose"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg>Close</button>
   </div>
   <div id="viewPages" tabindex="0" autofocus role="region" aria-labelledby="viewTitle"></div>
+  <div id="viewZoom" class="zoombar">
+    <button type="button" id="viewOut" aria-label="Zoom out" title="Zoom out">−</button>
+    <button type="button" id="viewFit" title="Reset zoom">100%</button>
+    <button type="button" id="viewIn" aria-label="Zoom in" title="Zoom in">+</button>
+  </div>
 </dialog>
 
 <dialog id="signer" aria-labelledby="signTitle">
@@ -518,6 +567,7 @@ const TEXTS = [
   // Editors
   ['Zoom in', 'Zoom avant', 'Vergrößern', 'Acercar', 'Ingrandisci', 'Ampliar', 'Inzoomen'],
   ['Zoom out', 'Zoom arrière', 'Verkleinern', 'Alejar', 'Riduci', 'Reduzir', 'Uitzoomen'],
+  ['Reset zoom', 'Réinitialiser le zoom', 'Zoom zurücksetzen', 'Restablecer el zoom', 'Reimposta lo zoom', 'Repor o zoom', 'Zoom herstellen'],
   ['Show the whole page', 'Voir toute la page', 'Ganze Seite anzeigen', 'Ver toda la página', 'Mostra tutta la pagina', 'Ver a página inteira', 'Hele pagina tonen'],
   ['Enlarge the page area', 'Agrandir la zone de la page', 'Seitenbereich vergrößern', 'Ampliar la zona de la página', 'Ingrandisci l’area della pagina', 'Ampliar a área da página', 'Paginagebied vergroten'],
   ['Straighten page', 'Redresser la page', 'Seite ausrichten', 'Enderezar la página', 'Raddrizza la pagina', 'Endireitar a página', 'Pagina rechtzetten'],
@@ -977,9 +1027,19 @@ function paintNow(card) {
 
 /* ---------- Rendering ---------- */
 
+// An icon from the sprite of index.html.
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#i-' + name);
+  svg.append(use);
+  return svg;
+}
+
+// text: a label, or an icon node.
 function button(text, label, fn, cls = '') {
   const b = document.createElement('button');
-  b.textContent = text; b.title = label; b.className = cls;
+  b.append(text); b.title = label; b.className = cls;
   b.setAttribute('aria-label', label);
   b.onclick = fn;
   return b;
@@ -999,11 +1059,11 @@ function makeCard(id) {
   acts.className = 'acts';
   const at = () => pages.findIndex(p => p.id === id), one = new Set([id]);
   acts.append(
-    button('←', t('Move page earlier'), () => at() > 0 && move(one, at() - 1)),
-    button('⟲', t('Rotate 90° left'), () => rotate(one, -90)),
-    button('⟳', t('Rotate 90° right'), () => rotate(one, 90)),
-    button('✕', t('Delete page'), () => remove(one)),
-    button('→', t('Move page later'), () => at() < pages.length - 1 && move(one, at() + 2)));
+    button('←', t('Move page earlier'), () => at() > 0 && move(one, at() - 1), 'tone t-move'),
+    button(icon('rotL'), t('Rotate 90° left'), () => rotate(one, -90), 'tone t-turn'),
+    button(icon('rotR'), t('Rotate 90° right'), () => rotate(one, 90), 'tone t-turn'),
+    button(icon('del'), t('Delete page'), () => remove(one), 'tone t-del'),
+    button('→', t('Move page later'), () => at() < pages.length - 1 && move(one, at() + 2), 'tone t-move'));
   li.append(thumb, cap, acts);
   li.ondragstart = e => {
     dragging = selected.has(id) ? new Set(selected) : one;
@@ -1026,9 +1086,9 @@ function render() {
       cards.set(p.id, li = makeCard(p.id));
       li.append(
         p.kind === 'image'
-          ? button(t('Place / straighten'), t('Place or straighten the image on the page'), () => openEditor(p.id, 'content'), 'place')
-          : button(t('Straighten / crop'), t('Straighten or crop the page'), () => openEditor(p.id, 'content'), 'place'),
-        button(t('Text / signature / image'), t('Add text, a signature or an image to the page'), () => openEditor(p.id, 'annot'), 'place'));
+          ? button(t('Place / straighten'), t('Place or straighten the image on the page'), () => openEditor(p.id, 'content'), 'place tone t-edit')
+          : button(t('Straighten / crop'), t('Straighten or crop the page'), () => openEditor(p.id, 'content'), 'place tone t-edit'),
+        button(t('Text / signature / image'), t('Add text, a signature or an image to the page'), () => openEditor(p.id, 'annot'), 'place tone t-note'));
     }
     if (li.page !== p) { li.page = p; watcher.unobserve(li); watcher.observe(li); }
     li.querySelector('b').textContent = i + 1;
@@ -1053,7 +1113,7 @@ function render() {
   $('save').disabled = $('preview').disabled = !n || busy > 0;
   $('del').disabled = !s;
   $('undo').disabled = !history.length;
-  $('selAll').textContent = n && s === n ? t('Select none') : t('Select all');
+  $('selAll').lastChild.data = n && s === n ? t('Select none') : t('Select all');
   if (busy) return;
   status(!n ? '' : `${n > 1 ? t('{n} pages.', { n }) : t('1 page.')} ` + (s
     ? s > 1 ? t('{n} selected.', { n: s }) : t('1 selected.')
@@ -1314,6 +1374,7 @@ async function preview() {
   showErrors([]);
   list.textContent = t('Creating the PDF…');
   $('viewSave').disabled = true;
+  setZoom(1);
   $('viewer').showModal();
   try {
     const bytes = await buildPdf();
@@ -1348,9 +1409,11 @@ async function preview() {
   $('viewSave').disabled = false;
 }
 async function drawSheet(me, el) {
-  if (shown !== me || !el.near || el.firstChild) return;
+  if (shown !== me || !el.near) return;
+  const size = Math.min(4096, Math.max(el.clientWidth, el.clientHeight) * (devicePixelRatio || 1)), had = el.firstChild;
+  // Drawn already, unless zooming in made it too coarse.
+  if (had && !(had instanceof HTMLCanvasElement && Math.max(had.width, had.height) < size * 0.85)) return;
   try {
-    const size = Math.min(2400, Math.max(el.clientWidth, el.clientHeight) * (devicePixelRatio || 1));
     const c = await renderPdf({ src: { view: me.doc }, index: el.index }, size);
     if (shown === me && el.near) el.replaceChildren(c);
   } catch (e) {
@@ -1359,6 +1422,58 @@ async function drawSheet(me, el) {
     el.textContent = t('Preview unavailable');
   }
 }
+
+// Zoom: relative to the pages fitting the width.
+let viewZoom = 1, viewSettle = 0, viewPinch = null;
+function setZoom(z) {
+  viewZoom = Math.min(5, Math.max(0.5, z));
+  $('viewPages').style.setProperty('--zoom', viewZoom);
+  $('viewFit').textContent = Math.round(viewZoom * 100) + '%';
+}
+// Zooms while keeping the page point under (cx, cy) in place; the middle of the view by default.
+function zoomPreview(z, cx, cy) {
+  const list = $('viewPages'), r = list.getBoundingClientRect();
+  cx ??= r.left + r.width / 2; cy ??= r.top + r.height / 2;
+  const el = [...list.children].find(s => s.getBoundingClientRect().bottom >= cy);
+  const b = el?.getBoundingClientRect(), fx = b && (cx - b.left) / b.width, fy = b && (cy - b.top) / b.height;
+  setZoom(z);
+  if (b) {
+    const a = el.getBoundingClientRect();
+    list.scrollLeft += a.left + fx * a.width - cx; list.scrollTop += a.top + fy * a.height - cy;
+  }
+  clearTimeout(viewSettle);
+  viewSettle = setTimeout(() => { // redraw the visible pages sharper once the gesture is over
+    const me = shown;
+    if (me?.seen) for (const el of list.children) if (el.near) queue = queue.then(() => drawSheet(me, el));
+  }, 200);
+}
+$('viewIn').onclick = () => zoomPreview(viewZoom * 1.25);
+$('viewOut').onclick = () => zoomPreview(viewZoom / 1.25);
+$('viewFit').onclick = () => zoomPreview(1);
+$('viewPages').addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  zoomPreview(viewZoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+}, { passive: false });
+$('viewer').addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = { '+': 1.25, '=': 1.25, '-': 1 / 1.25, '0': 0 }[e.key];
+  if (k === undefined) return;
+  e.preventDefault();
+  zoomPreview(k ? viewZoom * k : 1);
+});
+// Pinch with two fingers.
+const pinchOf = ([a, b]) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 });
+$('viewPages').addEventListener('touchstart', e => { viewPinch = e.touches.length === 2 ? pinchOf(e.touches) : null; }, { passive: true });
+$('viewPages').addEventListener('touchmove', e => {
+  if (e.touches.length !== 2 || !viewPinch) return;
+  e.preventDefault();
+  const m = pinchOf(e.touches), list = $('viewPages');
+  zoomPreview(viewZoom * m.d / viewPinch.d, m.x, m.y);
+  list.scrollLeft -= m.x - viewPinch.x; list.scrollTop -= m.y - viewPinch.y;
+  viewPinch = m;
+}, { passive: false });
+$('viewPages').addEventListener('touchend', e => { if (e.touches.length < 2) viewPinch = null; });
 $('preview').onclick = preview;
 $('viewClose').onclick = () => $('viewer').close();
 $('viewSave').onclick = () => { download(shown.bytes); dirty = false; };

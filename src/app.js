@@ -362,9 +362,19 @@ function paintNow(card) {
 
 /* ---------- Rendering ---------- */
 
+// An icon from the sprite of index.html.
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#i-' + name);
+  svg.append(use);
+  return svg;
+}
+
+// text: a label, or an icon node.
 function button(text, label, fn, cls = '') {
   const b = document.createElement('button');
-  b.textContent = text; b.title = label; b.className = cls;
+  b.append(text); b.title = label; b.className = cls;
   b.setAttribute('aria-label', label);
   b.onclick = fn;
   return b;
@@ -384,11 +394,11 @@ function makeCard(id) {
   acts.className = 'acts';
   const at = () => pages.findIndex(p => p.id === id), one = new Set([id]);
   acts.append(
-    button('←', t('Move page earlier'), () => at() > 0 && move(one, at() - 1)),
-    button('⟲', t('Rotate 90° left'), () => rotate(one, -90)),
-    button('⟳', t('Rotate 90° right'), () => rotate(one, 90)),
-    button('✕', t('Delete page'), () => remove(one)),
-    button('→', t('Move page later'), () => at() < pages.length - 1 && move(one, at() + 2)));
+    button('←', t('Move page earlier'), () => at() > 0 && move(one, at() - 1), 'tone t-move'),
+    button(icon('rotL'), t('Rotate 90° left'), () => rotate(one, -90), 'tone t-turn'),
+    button(icon('rotR'), t('Rotate 90° right'), () => rotate(one, 90), 'tone t-turn'),
+    button(icon('del'), t('Delete page'), () => remove(one), 'tone t-del'),
+    button('→', t('Move page later'), () => at() < pages.length - 1 && move(one, at() + 2), 'tone t-move'));
   li.append(thumb, cap, acts);
   li.ondragstart = e => {
     dragging = selected.has(id) ? new Set(selected) : one;
@@ -411,9 +421,9 @@ function render() {
       cards.set(p.id, li = makeCard(p.id));
       li.append(
         p.kind === 'image'
-          ? button(t('Place / straighten'), t('Place or straighten the image on the page'), () => openEditor(p.id, 'content'), 'place')
-          : button(t('Straighten / crop'), t('Straighten or crop the page'), () => openEditor(p.id, 'content'), 'place'),
-        button(t('Text / signature / image'), t('Add text, a signature or an image to the page'), () => openEditor(p.id, 'annot'), 'place'));
+          ? button(t('Place / straighten'), t('Place or straighten the image on the page'), () => openEditor(p.id, 'content'), 'place tone t-edit')
+          : button(t('Straighten / crop'), t('Straighten or crop the page'), () => openEditor(p.id, 'content'), 'place tone t-edit'),
+        button(t('Text / signature / image'), t('Add text, a signature or an image to the page'), () => openEditor(p.id, 'annot'), 'place tone t-note'));
     }
     if (li.page !== p) { li.page = p; watcher.unobserve(li); watcher.observe(li); }
     li.querySelector('b').textContent = i + 1;
@@ -438,7 +448,7 @@ function render() {
   $('save').disabled = $('preview').disabled = !n || busy > 0;
   $('del').disabled = !s;
   $('undo').disabled = !history.length;
-  $('selAll').textContent = n && s === n ? t('Select none') : t('Select all');
+  $('selAll').lastChild.data = n && s === n ? t('Select none') : t('Select all');
   if (busy) return;
   status(!n ? '' : `${n > 1 ? t('{n} pages.', { n }) : t('1 page.')} ` + (s
     ? s > 1 ? t('{n} selected.', { n: s }) : t('1 selected.')
@@ -699,6 +709,7 @@ async function preview() {
   showErrors([]);
   list.textContent = t('Creating the PDF…');
   $('viewSave').disabled = true;
+  setZoom(1);
   $('viewer').showModal();
   try {
     const bytes = await buildPdf();
@@ -733,9 +744,11 @@ async function preview() {
   $('viewSave').disabled = false;
 }
 async function drawSheet(me, el) {
-  if (shown !== me || !el.near || el.firstChild) return;
+  if (shown !== me || !el.near) return;
+  const size = Math.min(4096, Math.max(el.clientWidth, el.clientHeight) * (devicePixelRatio || 1)), had = el.firstChild;
+  // Drawn already, unless zooming in made it too coarse.
+  if (had && !(had instanceof HTMLCanvasElement && Math.max(had.width, had.height) < size * 0.85)) return;
   try {
-    const size = Math.min(2400, Math.max(el.clientWidth, el.clientHeight) * (devicePixelRatio || 1));
     const c = await renderPdf({ src: { view: me.doc }, index: el.index }, size);
     if (shown === me && el.near) el.replaceChildren(c);
   } catch (e) {
@@ -744,6 +757,58 @@ async function drawSheet(me, el) {
     el.textContent = t('Preview unavailable');
   }
 }
+
+// Zoom: relative to the pages fitting the width.
+let viewZoom = 1, viewSettle = 0, viewPinch = null;
+function setZoom(z) {
+  viewZoom = Math.min(5, Math.max(0.5, z));
+  $('viewPages').style.setProperty('--zoom', viewZoom);
+  $('viewFit').textContent = Math.round(viewZoom * 100) + '%';
+}
+// Zooms while keeping the page point under (cx, cy) in place; the middle of the view by default.
+function zoomPreview(z, cx, cy) {
+  const list = $('viewPages'), r = list.getBoundingClientRect();
+  cx ??= r.left + r.width / 2; cy ??= r.top + r.height / 2;
+  const el = [...list.children].find(s => s.getBoundingClientRect().bottom >= cy);
+  const b = el?.getBoundingClientRect(), fx = b && (cx - b.left) / b.width, fy = b && (cy - b.top) / b.height;
+  setZoom(z);
+  if (b) {
+    const a = el.getBoundingClientRect();
+    list.scrollLeft += a.left + fx * a.width - cx; list.scrollTop += a.top + fy * a.height - cy;
+  }
+  clearTimeout(viewSettle);
+  viewSettle = setTimeout(() => { // redraw the visible pages sharper once the gesture is over
+    const me = shown;
+    if (me?.seen) for (const el of list.children) if (el.near) queue = queue.then(() => drawSheet(me, el));
+  }, 200);
+}
+$('viewIn').onclick = () => zoomPreview(viewZoom * 1.25);
+$('viewOut').onclick = () => zoomPreview(viewZoom / 1.25);
+$('viewFit').onclick = () => zoomPreview(1);
+$('viewPages').addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  zoomPreview(viewZoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+}, { passive: false });
+$('viewer').addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = { '+': 1.25, '=': 1.25, '-': 1 / 1.25, '0': 0 }[e.key];
+  if (k === undefined) return;
+  e.preventDefault();
+  zoomPreview(k ? viewZoom * k : 1);
+});
+// Pinch with two fingers.
+const pinchOf = ([a, b]) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 });
+$('viewPages').addEventListener('touchstart', e => { viewPinch = e.touches.length === 2 ? pinchOf(e.touches) : null; }, { passive: true });
+$('viewPages').addEventListener('touchmove', e => {
+  if (e.touches.length !== 2 || !viewPinch) return;
+  e.preventDefault();
+  const m = pinchOf(e.touches), list = $('viewPages');
+  zoomPreview(viewZoom * m.d / viewPinch.d, m.x, m.y);
+  list.scrollLeft -= m.x - viewPinch.x; list.scrollTop -= m.y - viewPinch.y;
+  viewPinch = m;
+}, { passive: false });
+$('viewPages').addEventListener('touchend', e => { if (e.touches.length < 2) viewPinch = null; });
 $('preview').onclick = preview;
 $('viewClose').onclick = () => $('viewer').close();
 $('viewSave').onclick = () => { download(shown.bytes); dirty = false; };
