@@ -722,20 +722,32 @@ function svgSize(root) {
 }
 
 // Rasterizes an SVG at high resolution: vector art stays sharp in the PDF.
-async function svgBlob(bytes) {
+// Returns a data: URL, as Chrome taints canvases drawn from blob: SVGs holding a <foreignObject>.
+// noHtml drops <foreignObject> (HTML labels) so <switch> falls back to its plain SVG text.
+function svgUrl(bytes, noHtml) {
   const doc = new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'image/svg+xml');
   const root = doc.documentElement;
   if (root.nodeName !== 'svg' || doc.querySelector('parsererror')) throw new Error(t('format not supported by this browser.'));
+  if (noHtml) doc.querySelectorAll('foreignObject').forEach(n => n.remove());
   const { box, w, h } = svgSize(root);
   const k = Math.sqrt(8e6 / (w * h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
   if (!box) root.setAttribute('viewBox', `0 0 ${w} ${h}`);
   root.setAttribute('width', W); root.setAttribute('height', H);
-  return new Blob([new XMLSerializer().serializeToString(doc)], { type: 'image/svg+xml' });
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(doc));
 }
 
-async function readImage(file, bytes, type) {
+async function readImage(file, bytes, type, noHtml = false) {
+  try {
+    return await decodeImage(file, bytes, type, noHtml);
+  } catch (e) {
+    // Some browsers (Safari) still refuse to export an SVG with HTML content: retry without it.
+    if (type === 'svg' && !noHtml && e.name === 'SecurityError') return readImage(file, bytes, type, true);
+    throw e;
+  }
+}
+async function decodeImage(file, bytes, type, noHtml) {
   const img = new Image();
-  img.src = URL.createObjectURL(type === 'svg' ? await svgBlob(bytes) : file);
+  img.src = type === 'svg' ? svgUrl(bytes, noHtml) : URL.createObjectURL(file);
   try { await img.decode(); } catch { throw new Error(t('format not supported by this browser.')); }
   const w = img.naturalWidth, h = img.naturalHeight;
   if (!w || !h) throw new Error(t('image without dimensions.'));
@@ -753,7 +765,7 @@ async function readImage(file, bytes, type) {
   const preview = document.createElement('canvas');
   preview.width = Math.max(1, Math.round(w * k)); preview.height = Math.max(1, Math.round(h * k));
   preview.getContext('2d').drawImage(img, 0, 0, preview.width, preview.height);
-  URL.revokeObjectURL(img.src);
+  if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
   return { name: file.name, bytes, type, w, h, preview };
 }
 async function loadImage(file, bytes, type) {
