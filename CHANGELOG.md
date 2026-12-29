@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Local PDF editing page, in a single HTML file.
+- Precise deskewing and a phone layout.
+- Text, signature and image on an existing page.
+- Illustrated user guide.
+- Interface languages, with English as default.
+- Zoom and easier touch editing in the page editors.
+- Preview of the final PDF, with double-click to crop.
+- SVG images rendered in high resolution.
+- Third-party license notices, including pdf-lib.
+- Zoom in the preview and icons on the buttons.
+- Option to keep the document in the browser.
+- Settings menu with theme, storage reset and redo.
+- Script to regenerate the user guide screenshots.
+
+### Changed
+
+- README and code comments translated to English.
+- README and guide link to the online page.
+- Page editor fills the window height.
+- File name field uses the free space of the toolbar.
+- Toolbar stays on one line.
+- User guide screenshots updated, with one of the preview.
+- Clicking the background clears the page selection.
+
+### Fixed
+
+- Page scrolling to the top when selecting a page.
+- Duplicated pages after changing the language.
+- Tainted canvas error on SVGs with HTML content.
