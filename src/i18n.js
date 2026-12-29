@@ -7,6 +7,9 @@ const TEXTS = [
   ['Local PDF editor', 'Éditeur PDF local', 'Lokaler PDF-Editor', 'Editor de PDF local', 'Editor PDF locale', 'Editor de PDF local', 'Lokale PDF-editor'],
   ['PDF editor', 'Éditeur PDF', 'PDF-Editor', 'Editor de PDF', 'Editor PDF', 'Editor de PDF', 'PDF-editor'],
   ['Language', 'Langue', 'Sprache', 'Idioma', 'Lingua', 'Idioma', 'Taal'],
+  ['Light theme', 'Thème clair', 'Helles Design', 'Tema claro', 'Tema chiaro', 'Tema claro', 'Licht thema'],
+  ['Dark theme', 'Thème sombre', 'Dunkles Design', 'Tema oscuro', 'Tema scuro', 'Tema escuro', 'Donker thema'],
+  ['Settings', 'Réglages', 'Einstellungen', 'Ajustes', 'Impostazioni', 'Definições', 'Instellingen'],
   // Main toolbar
   ['Add PDF / images', 'Ajouter PDF / images', 'PDF / Bilder hinzufügen', 'Añadir PDF / imágenes', 'Aggiungi PDF / immagini', 'Adicionar PDF / imagens', 'PDF / afbeeldingen toevoegen'],
   ['Right', 'Droite', 'Rechts', 'Derecha', 'Destra', 'Direita', 'Rechts'],
@@ -15,6 +18,7 @@ const TEXTS = [
   ['Delete', 'Supprimer', 'Löschen', 'Eliminar', 'Elimina', 'Eliminar', 'Verwijderen'],
   ['Select all', 'Tout cocher', 'Alle auswählen', 'Marcar todo', 'Seleziona tutto', 'Marcar tudo', 'Alles kiezen'],
   ['Select none', 'Tout décocher', 'Keine auswählen', 'Desmarcar todo', 'Deseleziona tutto', 'Desmarcar tudo', 'Niets kiezen'],
+  ['Redo', 'Rétablir', 'Wiederholen', 'Rehacer', 'Ripristina', 'Refazer', 'Opnieuw'],
   ['Undo', 'Annuler', 'Rückgängig', 'Deshacer', 'Annulla', 'Anular', 'Ongedaan maken'],
   ['Name', 'Nom', 'Name', 'Nombre', 'Nome', 'Nome', 'Naam'],
   ['Download PDF', 'Télécharger le PDF', 'PDF herunterladen', 'Descargar PDF', 'Scarica PDF', 'Transferir PDF', 'PDF downloaden'],
@@ -59,6 +63,10 @@ const TEXTS = [
   ['Restoring the saved document…', 'Restauration du document enregistré…', 'Gespeichertes Dokument wird wiederhergestellt…', 'Restaurando el documento guardado…', 'Ripristino del documento salvato…', 'A restaurar o documento guardado…', 'Opgeslagen document wordt hersteld…'],
   ['The saved document could not be restored: {error}', 'Le document enregistré n’a pas pu être restauré : {error}', 'Das gespeicherte Dokument konnte nicht wiederhergestellt werden: {error}', 'No se pudo restaurar el documento guardado: {error}', 'Impossibile ripristinare il documento salvato: {error}', 'Não foi possível restaurar o documento guardado: {error}', 'Het opgeslagen document kon niet worden hersteld: {error}'],
   ['The document could not be kept in this browser: {error}', 'Le document n’a pas pu être gardé dans ce navigateur : {error}', 'Das Dokument konnte nicht in diesem Browser behalten werden: {error}', 'No se pudo guardar el documento en este navegador: {error}', 'Impossibile conservare il documento in questo browser: {error}', 'Não foi possível guardar o documento neste navegador: {error}', 'Het document kon niet in deze browser worden bewaard: {error}'],
+  ['Clear browser storage', 'Vider le cache du navigateur', 'Browser-Speicher leeren', 'Vaciar el almacenamiento del navegador', 'Svuota la memoria del browser', 'Limpar o armazenamento do navegador', 'Browseropslag wissen'],
+  ['Erase the document kept in this browser? The open pages stay on screen.', 'Effacer le document gardé dans ce navigateur ? Les pages ouvertes restent affichées.', 'Das in diesem Browser behaltene Dokument löschen? Die geöffneten Seiten bleiben angezeigt.', '¿Borrar el documento guardado en este navegador? Las páginas abiertas siguen en pantalla.', 'Cancellare il documento conservato in questo browser? Le pagine aperte restano visualizzate.', 'Apagar o documento guardado neste navegador? As páginas abertas continuam no ecrã.', 'Het in deze browser bewaarde document wissen? De geopende pagina’s blijven zichtbaar.'],
+  ['Browser storage cleared.', 'Cache du navigateur vidé.', 'Browser-Speicher geleert.', 'Almacenamiento del navegador vaciado.', 'Memoria del browser svuotata.', 'Armazenamento do navegador limpo.', 'Browseropslag gewist.'],
+  ['The browser storage could not be cleared: {error}', 'Le cache du navigateur n’a pas pu être vidé : {error}', 'Der Browser-Speicher konnte nicht geleert werden: {error}', 'No se pudo vaciar el almacenamiento del navegador: {error}', 'Impossibile svuotare la memoria del browser: {error}', 'Não foi possível limpar o armazenamento do navegador: {error}', 'De browseropslag kon niet worden gewist: {error}'],
   ['a stored file is missing.', 'un fichier enregistré est manquant.', 'eine gespeicherte Datei fehlt.', 'falta un archivo guardado.', 'manca un file salvato.', 'falta um ficheiro guardado.', 'een opgeslagen bestand ontbreekt.'],
   ['The PDF could not be created: {error}', 'Le PDF n’a pas pu être créé : {error}', 'Das PDF konnte nicht erstellt werden: {error}', 'No se pudo crear el PDF: {error}', 'Impossibile creare il PDF: {error}', 'Não foi possível criar o PDF: {error}', 'De PDF kon niet worden gemaakt: {error}'],
   // Editors

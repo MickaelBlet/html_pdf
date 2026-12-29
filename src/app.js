@@ -14,6 +14,7 @@ const THUMB = 400; // longest side of a thumbnail, in pixels
 let pages = [];
 let selected = new Set();
 let history = [];
+let future = []; // undone states, for redo
 let nextId = 1;
 let anchor = null;
 let dirty = false;
@@ -305,6 +306,7 @@ function drawItem(ctx, it, k) {
 function commit(change) {
   history.push(pages.slice());
   if (history.length > 100) history.shift();
+  future = [];
   change();
   dirty = true;
   keepSoon();
@@ -320,7 +322,16 @@ function move(ids, to) {
 }
 function undo() {
   if (!history.length) return;
+  future.push(pages);
   pages = history.pop();
+  dirty = true;
+  keepSoon();
+  render();
+}
+function redo() {
+  if (!future.length) return;
+  history.push(pages);
+  pages = future.pop();
   dirty = true;
   keepSoon();
   render();
@@ -457,6 +468,7 @@ function render() {
   $('save').disabled = $('preview').disabled = !n || busy > 0;
   $('del').disabled = !s;
   $('undo').disabled = !history.length;
+  $('redo').disabled = !future.length;
   $('selAll').lastChild.data = n && s === n ? t('Select none') : t('Select all');
   if (busy) return;
   status(!n ? '' : `${n > 1 ? t('{n} pages.', { n }) : t('1 page.')} ` + (s
@@ -1357,10 +1369,13 @@ $('rotR').onclick = () => rotate(targets(), 90);
 $('del').onclick = () => remove(selected);
 $('selAll').onclick = () => { selected = selected.size === pages.length ? new Set() : new Set(pages.map(p => p.id)); render(); };
 $('undo').onclick = undo;
+$('redo').onclick = redo;
 $('save').onclick = save;
 document.addEventListener('keydown', e => {
   if (inDialog() || e.target.matches('input, select')) return;
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  const key = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.shiftKey && key === 'z') { e.preventDefault(); undo(); }
+  else if (mod && (e.shiftKey && key === 'z' || !e.shiftKey && key === 'y')) { e.preventDefault(); redo(); }
   else if (e.key === 'Delete' && selected.size) remove(selected);
 });
 window.addEventListener('resize', () => { if ($('editor').open) updateView(); if ($('signer').open) showPad(); });
@@ -1459,8 +1474,53 @@ async function reopenImage(d) {
   try { await img.decode(); } finally { URL.revokeObjectURL(url); }
   return { name: d.name, bytes: d.bytes, type: d.type, w: d.w, h: d.h, preview: reduced(img, d.w, d.h) };
 }
+
+// Settings menu: a popover, or a plain toggled panel where popovers are not supported.
+function placeSettings() {
+  const r = $('gear').getBoundingClientRect(), s = $('settings').style;
+  s.top = r.bottom + 6 + 'px'; s.right = Math.max(8, innerWidth - r.right) + 'px';
+}
+if ('popover' in HTMLElement.prototype) {
+  $('settings').addEventListener('beforetoggle', e => { if (e.newState === 'open') placeSettings(); });
+} else {
+  $('settings').removeAttribute('popover');
+  $('gear').onclick = e => { e.stopPropagation(); placeSettings(); $('settings').classList.toggle('open'); };
+  document.addEventListener('click', e => { if (!$('settings').contains(e.target)) $('settings').classList.remove('open'); });
+}
+window.addEventListener('resize', placeSettings);
+
+// Theme: follows the system until a choice is made here. The button offers the other theme.
+const darkSystem = matchMedia('(prefers-color-scheme: dark)');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const dark = theme === 'dark';
+  $('theme').querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
+  $('theme').lastChild.textContent = dark ? t('Light theme') : t('Dark theme');
+}
+setTheme(document.documentElement.dataset.theme);
+$('theme').onclick = () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(theme);
+  savedTheme = theme;
+  try { localStorage.setItem('html_pdf.theme', theme); } catch { /* not remembered */ }
+};
+darkSystem.addEventListener('change', () => { if (!savedTheme) setTheme(darkSystem.matches ? 'dark' : 'light'); });
 $('keep').checked = keeping;
-$('keepBox').hidden = !window.indexedDB;
+$('keepBox').hidden = $('keepBox').nextElementSibling.hidden = $('keepReset').hidden = !window.indexedDB;
+// Deletes the whole database, even a damaged one; the open pages stay.
+$('keepReset').onclick = () => {
+  if (!confirm(t('Erase the document kept in this browser? The open pages stay on screen.'))) return;
+  clearTimeout(keepTimer);
+  if (keepTimer) { keepTimer = 0; keepPending--; }
+  keepChain = keepChain.then(() => new Promise((ok, fail) => {
+    const rq = indexedDB.deleteDatabase('html_pdf');
+    rq.onsuccess = ok; rq.onerror = () => fail(rq.error);
+  })).then(() => { stored.clear(); showErrors([]); status(t('Browser storage cleared.')); }, e => {
+    console.error(e);
+    showErrors([t('The browser storage could not be cleared: {error}', { error: e.message })]);
+  });
+  $('settings').hidePopover?.(); $('settings').classList.remove('open');
+};
 $('keep').onchange = () => {
   keeping = $('keep').checked;
   try { keeping ? localStorage.setItem('html_pdf.keep', '1') : localStorage.removeItem('html_pdf.keep'); } catch { /* not remembered */ }
@@ -1475,6 +1535,7 @@ function setLang(code) {
   lang = code;
   translatePage();
   buildAlign();
+  setTheme(document.documentElement.dataset.theme); // its label is set here, not in index.html
   for (const li of cards.values()) watcher.unobserve(li);
   cards.clear(); // page cards are rebuilt with the new labels
   render();

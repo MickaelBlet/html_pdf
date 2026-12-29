@@ -29,7 +29,7 @@ To merge documents, just add more files. New pages go at the end, unless you dro
 
 ## Change the language
 
-Choose a language from the list above the pages, on the right: English, Français, Deutsch, Español, Italiano, Português or Nederlands. The change is immediate and keeps your pages. The browser remembers your choice for next time, unless its storage is blocked.
+Open the settings menu (the button at the right end of the top bar) and choose a language: English, Français, Deutsch, Español, Italiano, Português or Nederlands. The change is immediate and keeps your pages. The browser remembers your choice for next time, unless its storage is blocked.
 
 ## Main screen
 
@@ -48,7 +48,7 @@ Choose a language from the list above the pages, on the right: English, Françai
 | 9 | **←** **⟲** **⟳** **✕** **→** | For this page only: move earlier, rotate left, rotate right, delete, move later. |
 | 10 | **Straighten / crop** (PDF page) or **Place / straighten** (image) | Opens the [straightening](#straighten-or-crop-a-pdf-page) or [placement](#place-an-image-on-its-page) editor. |
 | 11 | **Text / signature / image** | Opens the editor to [add elements](#add-text-a-signature-or-an-image) to the page. |
-| 12 | Language list | Changes the [interface language](#change-the-language). |
+| 12 | Language list (now in the settings menu) | Changes the [interface language](#change-the-language). |
 | 13 | **Preview** | Shows the [final PDF](#export) before you download it. |
 
 ## Straighten or crop a PDF page

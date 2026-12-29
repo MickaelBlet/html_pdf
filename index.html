@@ -9,16 +9,15 @@
 <title>Local PDF editor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 2h13l7 7v19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z' fill='%230b6470'/%3E%3Cpath d='M20 2v7h7z' fill='%236cc5d1'/%3E%3Ctext x='16' y='24' font-family='Arial,sans-serif' font-size='9' font-weight='bold' fill='%23fff' text-anchor='middle'%3EPDF%3C/text%3E%3C/svg%3E">
 <style>
+/* Theme: data-theme on <html>, set before the first paint (index.html) from the saved choice or the system. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #dfe3e6; --panel: #f7f8f9; --ink: #1b2329; --soft: #56636d;
   --line: #bcc5cb; --accent: #0b6470; --on-accent: #fff; --bad: #a32218;
   font: 15px/1.4 system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #20272c; --panel: #2b343a; --ink: #e9eef1; --soft: #a5b2bb;
-    --line: #47545d; --accent: #6cc5d1; --on-accent: #0c2226; --bad: #ff9d92; }
-}
+:root[data-theme=dark] { color-scheme: dark; --bg: #20272c; --panel: #2b343a; --ink: #e9eef1; --soft: #a5b2bb;
+  --line: #47545d; --accent: #6cc5d1; --on-accent: #0c2226; --bad: #ff9d92; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
@@ -33,25 +32,23 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 /* Icons: drawn with the text colour, before the label. */
 .i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 button:has(> .i) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-/* Each action has its colour: add green, rotate blue, delete red, select violet, undo amber, preview pink,
+/* Each action has its colour: add green, rotate blue, delete red, select violet, undo / redo amber, preview pink,
    move cyan, straighten / crop indigo. */
 :root { --add: #1d7a3b; --turn: #2459b8; --sel: #6a42bd; --back: #965700; --look: #a3306f; --move: #0d6b7a; --edit: #4049b0; }
-@media (prefers-color-scheme: dark) {
-  :root { --add: #74d396; --turn: #8fb5ff; --sel: #c6a9ff; --back: #f2b65e; --look: #f39bcd; --move: #74d0dd; --edit: #a9b1ff; }
-}
+:root[data-theme=dark] { --add: #74d396; --turn: #8fb5ff; --sel: #c6a9ff; --back: #f2b65e; --look: #f39bcd; --move: #74d0dd; --edit: #a9b1ff; }
 #rotL, #rotR, #imgL, #imgR, .t-turn { --tone: var(--turn); }
 .t-move { --tone: var(--move); }
 .t-edit { --tone: var(--edit); }
 .t-note { --tone: var(--add); }
 #del, #delItem, .t-del { --tone: var(--bad); }
 #selAll { --tone: var(--sel); }
-#undo { --tone: var(--back); }
+#undo, #redo { --tone: var(--back); }
 #preview { --tone: var(--look); }
-#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #preview, .tone {
+#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #redo, #preview, .tone {
   color: var(--tone); border-color: color-mix(in srgb, var(--tone) 45%, var(--line));
   background: color-mix(in srgb, var(--tone) 8%, var(--panel));
 }
-:is(#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #preview, .tone):hover:not(:disabled) {
+:is(#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #redo, #preview, .tone):hover:not(:disabled) {
   border-color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, var(--panel));
 }
 #add { background: var(--add); border-color: var(--add); color: var(--on-accent); }
@@ -69,10 +66,18 @@ button:has(> .i) { display: inline-flex; align-items: center; justify-content: c
 .name input { flex: 1; width: 150px; min-width: 110px; text-overflow: ellipsis; background: var(--bg); }
 
 .info { display: flex; gap: 12px; align-items: center; margin: 10px 20px 0; }
-#lang { min-height: 32px; padding: 3px 8px; }
 #status { flex: 1; margin: 0; color: var(--soft); min-height: 21px; }
-#keepBox { display: flex; gap: 6px; align-items: center; color: var(--soft); cursor: pointer; }
-#keepBox[hidden] { display: none; }
+#gear { padding: 5px 9px; }
+/* Settings menu, under the button at the right of the bar (placed by app.js). */
+#settings { position: fixed; inset: auto; z-index: 10; margin: 0; width: min(300px, calc(100vw - 16px)); padding: 14px;
+  display: none; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
+#settings:popover-open, #settings.open { display: flex; }
+#settings .field { display: flex; flex-direction: column; gap: 4px; }
+#settings .field span { color: var(--soft); font-size: 13px; }
+#theme { justify-content: flex-start; }
+#keepBox { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+#settings .hint { margin: -6px 0 0 24px; color: var(--soft); font-size: 13px; }
 #errors { margin: 8px 20px 0; padding-left: 20px; color: var(--bad); }
 
 main { flex: 1; display: flex; flex-direction: column; padding: 12px 20px 40px; }
@@ -230,7 +235,7 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .bar .end { display: contents; }
   #add, #preview, #save { flex: 1 1 26%; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
   .name { order: 1; flex: 1 1 50%; }
-  #lang { order: 1; }
+  #gear { order: 1; }
   .name input { width: 0; min-width: 0; }
 }
 @media (max-width: 760px) {
@@ -262,6 +267,12 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .ed { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); }
 }
 </style>
+<script>
+// Theme before the first paint, to avoid a flash: the saved choice, otherwise the system's.
+let savedTheme = null;
+try { savedTheme = localStorage.getItem('html_pdf.theme'); } catch { /* storage blocked */ }
+document.documentElement.dataset.theme = savedTheme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
 </head>
 <body>
 <svg hidden>
@@ -271,9 +282,13 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   <symbol id="i-del" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
   <symbol id="i-all" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
 </svg>
 <header class="bar">
@@ -286,17 +301,24 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
     <button id="del"><svg class="i" aria-hidden="true"><use href="#i-del"/></svg>Delete</button>
     <button id="selAll"><svg class="i" aria-hidden="true"><use href="#i-all"/></svg>Select all</button>
     <button id="undo" title="Ctrl+Z"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
+    <button id="redo" title="Ctrl+Y"><svg class="i" aria-hidden="true"><use href="#i-redo"/></svg>Redo</button>
   </div>
   <div class="group end">
     <label class="name"><b>Name</b> <input id="name" aria-label="Name" value="document" spellcheck="false" autocomplete="off"><span>.pdf</span></label>
     <button id="preview"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Preview</button>
     <button id="save" class="primary"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg>Download PDF</button>
-    <select id="lang" aria-label="Language"></select>
+    <button id="gear" popovertarget="settings" aria-haspopup="true" aria-label="Settings" title="Settings"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></button>
   </div>
 </header>
+<div id="settings" popover role="group" aria-label="Settings">
+  <label class="field"><span>Language</span> <select id="lang"></select></label>
+  <button type="button" id="theme"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span></span></button>
+  <label id="keepBox"><input type="checkbox" id="keep"> Keep in this browser</label>
+  <p class="hint">The document stays in this browser after the page is closed or reloaded. Nothing is sent.</p>
+  <button type="button" id="keepReset" class="tone t-del"><svg class="i" aria-hidden="true"><use href="#i-del"/></svg>Clear browser storage</button>
+</div>
 <div class="info">
   <p id="status" role="status"></p>
-  <label id="keepBox" title="The document stays in this browser after the page is closed or reloaded. Nothing is sent."><input type="checkbox" id="keep"> Keep in this browser</label>
 </div>
 <ul id="errors" role="alert" hidden></ul>
 
@@ -519,6 +541,9 @@ const TEXTS = [
   ['Local PDF editor', 'Éditeur PDF local', 'Lokaler PDF-Editor', 'Editor de PDF local', 'Editor PDF locale', 'Editor de PDF local', 'Lokale PDF-editor'],
   ['PDF editor', 'Éditeur PDF', 'PDF-Editor', 'Editor de PDF', 'Editor PDF', 'Editor de PDF', 'PDF-editor'],
   ['Language', 'Langue', 'Sprache', 'Idioma', 'Lingua', 'Idioma', 'Taal'],
+  ['Light theme', 'Thème clair', 'Helles Design', 'Tema claro', 'Tema chiaro', 'Tema claro', 'Licht thema'],
+  ['Dark theme', 'Thème sombre', 'Dunkles Design', 'Tema oscuro', 'Tema scuro', 'Tema escuro', 'Donker thema'],
+  ['Settings', 'Réglages', 'Einstellungen', 'Ajustes', 'Impostazioni', 'Definições', 'Instellingen'],
   // Main toolbar
   ['Add PDF / images', 'Ajouter PDF / images', 'PDF / Bilder hinzufügen', 'Añadir PDF / imágenes', 'Aggiungi PDF / immagini', 'Adicionar PDF / imagens', 'PDF / afbeeldingen toevoegen'],
   ['Right', 'Droite', 'Rechts', 'Derecha', 'Destra', 'Direita', 'Rechts'],
@@ -527,6 +552,7 @@ const TEXTS = [
   ['Delete', 'Supprimer', 'Löschen', 'Eliminar', 'Elimina', 'Eliminar', 'Verwijderen'],
   ['Select all', 'Tout cocher', 'Alle auswählen', 'Marcar todo', 'Seleziona tutto', 'Marcar tudo', 'Alles kiezen'],
   ['Select none', 'Tout décocher', 'Keine auswählen', 'Desmarcar todo', 'Deseleziona tutto', 'Desmarcar tudo', 'Niets kiezen'],
+  ['Redo', 'Rétablir', 'Wiederholen', 'Rehacer', 'Ripristina', 'Refazer', 'Opnieuw'],
   ['Undo', 'Annuler', 'Rückgängig', 'Deshacer', 'Annulla', 'Anular', 'Ongedaan maken'],
   ['Name', 'Nom', 'Name', 'Nombre', 'Nome', 'Nome', 'Naam'],
   ['Download PDF', 'Télécharger le PDF', 'PDF herunterladen', 'Descargar PDF', 'Scarica PDF', 'Transferir PDF', 'PDF downloaden'],
@@ -571,6 +597,10 @@ const TEXTS = [
   ['Restoring the saved document…', 'Restauration du document enregistré…', 'Gespeichertes Dokument wird wiederhergestellt…', 'Restaurando el documento guardado…', 'Ripristino del documento salvato…', 'A restaurar o documento guardado…', 'Opgeslagen document wordt hersteld…'],
   ['The saved document could not be restored: {error}', 'Le document enregistré n’a pas pu être restauré : {error}', 'Das gespeicherte Dokument konnte nicht wiederhergestellt werden: {error}', 'No se pudo restaurar el documento guardado: {error}', 'Impossibile ripristinare il documento salvato: {error}', 'Não foi possível restaurar o documento guardado: {error}', 'Het opgeslagen document kon niet worden hersteld: {error}'],
   ['The document could not be kept in this browser: {error}', 'Le document n’a pas pu être gardé dans ce navigateur : {error}', 'Das Dokument konnte nicht in diesem Browser behalten werden: {error}', 'No se pudo guardar el documento en este navegador: {error}', 'Impossibile conservare il documento in questo browser: {error}', 'Não foi possível guardar o documento neste navegador: {error}', 'Het document kon niet in deze browser worden bewaard: {error}'],
+  ['Clear browser storage', 'Vider le cache du navigateur', 'Browser-Speicher leeren', 'Vaciar el almacenamiento del navegador', 'Svuota la memoria del browser', 'Limpar o armazenamento do navegador', 'Browseropslag wissen'],
+  ['Erase the document kept in this browser? The open pages stay on screen.', 'Effacer le document gardé dans ce navigateur ? Les pages ouvertes restent affichées.', 'Das in diesem Browser behaltene Dokument löschen? Die geöffneten Seiten bleiben angezeigt.', '¿Borrar el documento guardado en este navegador? Las páginas abiertas siguen en pantalla.', 'Cancellare il documento conservato in questo browser? Le pagine aperte restano visualizzate.', 'Apagar o documento guardado neste navegador? As páginas abertas continuam no ecrã.', 'Het in deze browser bewaarde document wissen? De geopende pagina’s blijven zichtbaar.'],
+  ['Browser storage cleared.', 'Cache du navigateur vidé.', 'Browser-Speicher geleert.', 'Almacenamiento del navegador vaciado.', 'Memoria del browser svuotata.', 'Armazenamento do navegador limpo.', 'Browseropslag gewist.'],
+  ['The browser storage could not be cleared: {error}', 'Le cache du navigateur n’a pas pu être vidé : {error}', 'Der Browser-Speicher konnte nicht geleert werden: {error}', 'No se pudo vaciar el almacenamiento del navegador: {error}', 'Impossibile svuotare la memoria del browser: {error}', 'Não foi possível limpar o armazenamento do navegador: {error}', 'De browseropslag kon niet worden gewist: {error}'],
   ['a stored file is missing.', 'un fichier enregistré est manquant.', 'eine gespeicherte Datei fehlt.', 'falta un archivo guardado.', 'manca un file salvato.', 'falta um ficheiro guardado.', 'een opgeslagen bestand ontbreekt.'],
   ['The PDF could not be created: {error}', 'Le PDF n’a pas pu être créé : {error}', 'Das PDF konnte nicht erstellt werden: {error}', 'No se pudo crear el PDF: {error}', 'Impossibile creare il PDF: {error}', 'Não foi possível criar o PDF: {error}', 'De PDF kon niet worden gemaakt: {error}'],
   // Editors
@@ -688,6 +718,7 @@ const THUMB = 400; // longest side of a thumbnail, in pixels
 let pages = [];
 let selected = new Set();
 let history = [];
+let future = []; // undone states, for redo
 let nextId = 1;
 let anchor = null;
 let dirty = false;
@@ -979,6 +1010,7 @@ function drawItem(ctx, it, k) {
 function commit(change) {
   history.push(pages.slice());
   if (history.length > 100) history.shift();
+  future = [];
   change();
   dirty = true;
   keepSoon();
@@ -994,7 +1026,16 @@ function move(ids, to) {
 }
 function undo() {
   if (!history.length) return;
+  future.push(pages);
   pages = history.pop();
+  dirty = true;
+  keepSoon();
+  render();
+}
+function redo() {
+  if (!future.length) return;
+  history.push(pages);
+  pages = future.pop();
   dirty = true;
   keepSoon();
   render();
@@ -1131,6 +1172,7 @@ function render() {
   $('save').disabled = $('preview').disabled = !n || busy > 0;
   $('del').disabled = !s;
   $('undo').disabled = !history.length;
+  $('redo').disabled = !future.length;
   $('selAll').lastChild.data = n && s === n ? t('Select none') : t('Select all');
   if (busy) return;
   status(!n ? '' : `${n > 1 ? t('{n} pages.', { n }) : t('1 page.')} ` + (s
@@ -2031,10 +2073,13 @@ $('rotR').onclick = () => rotate(targets(), 90);
 $('del').onclick = () => remove(selected);
 $('selAll').onclick = () => { selected = selected.size === pages.length ? new Set() : new Set(pages.map(p => p.id)); render(); };
 $('undo').onclick = undo;
+$('redo').onclick = redo;
 $('save').onclick = save;
 document.addEventListener('keydown', e => {
   if (inDialog() || e.target.matches('input, select')) return;
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  const key = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.shiftKey && key === 'z') { e.preventDefault(); undo(); }
+  else if (mod && (e.shiftKey && key === 'z' || !e.shiftKey && key === 'y')) { e.preventDefault(); redo(); }
   else if (e.key === 'Delete' && selected.size) remove(selected);
 });
 window.addEventListener('resize', () => { if ($('editor').open) updateView(); if ($('signer').open) showPad(); });
@@ -2133,8 +2178,53 @@ async function reopenImage(d) {
   try { await img.decode(); } finally { URL.revokeObjectURL(url); }
   return { name: d.name, bytes: d.bytes, type: d.type, w: d.w, h: d.h, preview: reduced(img, d.w, d.h) };
 }
+
+// Settings menu: a popover, or a plain toggled panel where popovers are not supported.
+function placeSettings() {
+  const r = $('gear').getBoundingClientRect(), s = $('settings').style;
+  s.top = r.bottom + 6 + 'px'; s.right = Math.max(8, innerWidth - r.right) + 'px';
+}
+if ('popover' in HTMLElement.prototype) {
+  $('settings').addEventListener('beforetoggle', e => { if (e.newState === 'open') placeSettings(); });
+} else {
+  $('settings').removeAttribute('popover');
+  $('gear').onclick = e => { e.stopPropagation(); placeSettings(); $('settings').classList.toggle('open'); };
+  document.addEventListener('click', e => { if (!$('settings').contains(e.target)) $('settings').classList.remove('open'); });
+}
+window.addEventListener('resize', placeSettings);
+
+// Theme: follows the system until a choice is made here. The button offers the other theme.
+const darkSystem = matchMedia('(prefers-color-scheme: dark)');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const dark = theme === 'dark';
+  $('theme').querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
+  $('theme').lastChild.textContent = dark ? t('Light theme') : t('Dark theme');
+}
+setTheme(document.documentElement.dataset.theme);
+$('theme').onclick = () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(theme);
+  savedTheme = theme;
+  try { localStorage.setItem('html_pdf.theme', theme); } catch { /* not remembered */ }
+};
+darkSystem.addEventListener('change', () => { if (!savedTheme) setTheme(darkSystem.matches ? 'dark' : 'light'); });
 $('keep').checked = keeping;
-$('keepBox').hidden = !window.indexedDB;
+$('keepBox').hidden = $('keepBox').nextElementSibling.hidden = $('keepReset').hidden = !window.indexedDB;
+// Deletes the whole database, even a damaged one; the open pages stay.
+$('keepReset').onclick = () => {
+  if (!confirm(t('Erase the document kept in this browser? The open pages stay on screen.'))) return;
+  clearTimeout(keepTimer);
+  if (keepTimer) { keepTimer = 0; keepPending--; }
+  keepChain = keepChain.then(() => new Promise((ok, fail) => {
+    const rq = indexedDB.deleteDatabase('html_pdf');
+    rq.onsuccess = ok; rq.onerror = () => fail(rq.error);
+  })).then(() => { stored.clear(); showErrors([]); status(t('Browser storage cleared.')); }, e => {
+    console.error(e);
+    showErrors([t('The browser storage could not be cleared: {error}', { error: e.message })]);
+  });
+  $('settings').hidePopover?.(); $('settings').classList.remove('open');
+};
 $('keep').onchange = () => {
   keeping = $('keep').checked;
   try { keeping ? localStorage.setItem('html_pdf.keep', '1') : localStorage.removeItem('html_pdf.keep'); } catch { /* not remembered */ }
@@ -2149,6 +2239,7 @@ function setLang(code) {
   lang = code;
   translatePage();
   buildAlign();
+  setTheme(document.documentElement.dataset.theme); // its label is set here, not in index.html
   for (const li of cards.values()) watcher.unobserve(li);
   cards.clear(); // page cards are rebuilt with the new labels
   render();

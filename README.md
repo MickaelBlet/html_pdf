@@ -16,7 +16,7 @@ Open <https://mickaelblet.github.io/html_pdf/> in a recent browser.
 
 To keep your own copy, download `index.html` and double-click it. This single file contains everything (styles, scripts, libraries), so there is nothing to install and it works offline.
 
-The interface is in English by default. French, German, Spanish, Italian, Portuguese and Dutch can be chosen from the list at the top of the page.
+The interface is in English by default. French, German, Spanish, Italian, Portuguese and Dutch can be chosen in the settings menu, at the right end of the top bar.
 
 ### On a phone
 
@@ -41,10 +41,11 @@ In every case, documents are processed on the phone and nothing is sent.
 | Place an image on its page | **Place / straighten** | Portrait or landscape, A4, A3, A5 or Letter, margin, angle, size and position. |
 | Add elements to a page | **Text / signature / image** | Move, resize, rotate and edit them again later. |
 | Zoom in an editor | **−** **+** **⤢** | Pinch on a phone, or Ctrl + wheel. |
-| Undo | **Undo** | Or Ctrl+Z. |
+| Undo / redo | **Undo**, **Redo** | Or Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z. |
 | Preview | **Preview** | Shows the final PDF, exactly as it will be downloaded. |
 | Export | **Download PDF** | Downloads the result under the name in the **Name** field. |
-| Keep the work | **Keep in this browser** | Off by default. When ticked, the document is stored in the browser (IndexedDB) and comes back after a reload. Unticking erases it. |
+| Light / dark theme | Settings menu, **Light theme** or **Dark theme** | Follows the system until switched; the choice is remembered. |
+| Keep the work | Settings menu, **Keep in this browser** | Off by default. When ticked, the document is stored in the browser (IndexedDB) and comes back after a reload. Unticking it, or **Clear browser storage**, erases it. |
 
 | Straighten a scan | Add text and a signature |
 | --- | --- |

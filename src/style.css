@@ -1,13 +1,12 @@
+/* Theme: data-theme on <html>, set before the first paint (index.html) from the saved choice or the system. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #dfe3e6; --panel: #f7f8f9; --ink: #1b2329; --soft: #56636d;
   --line: #bcc5cb; --accent: #0b6470; --on-accent: #fff; --bad: #a32218;
   font: 15px/1.4 system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #20272c; --panel: #2b343a; --ink: #e9eef1; --soft: #a5b2bb;
-    --line: #47545d; --accent: #6cc5d1; --on-accent: #0c2226; --bad: #ff9d92; }
-}
+:root[data-theme=dark] { color-scheme: dark; --bg: #20272c; --panel: #2b343a; --ink: #e9eef1; --soft: #a5b2bb;
+  --line: #47545d; --accent: #6cc5d1; --on-accent: #0c2226; --bad: #ff9d92; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
@@ -22,25 +21,23 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 /* Icons: drawn with the text colour, before the label. */
 .i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 button:has(> .i) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-/* Each action has its colour: add green, rotate blue, delete red, select violet, undo amber, preview pink,
+/* Each action has its colour: add green, rotate blue, delete red, select violet, undo / redo amber, preview pink,
    move cyan, straighten / crop indigo. */
 :root { --add: #1d7a3b; --turn: #2459b8; --sel: #6a42bd; --back: #965700; --look: #a3306f; --move: #0d6b7a; --edit: #4049b0; }
-@media (prefers-color-scheme: dark) {
-  :root { --add: #74d396; --turn: #8fb5ff; --sel: #c6a9ff; --back: #f2b65e; --look: #f39bcd; --move: #74d0dd; --edit: #a9b1ff; }
-}
+:root[data-theme=dark] { --add: #74d396; --turn: #8fb5ff; --sel: #c6a9ff; --back: #f2b65e; --look: #f39bcd; --move: #74d0dd; --edit: #a9b1ff; }
 #rotL, #rotR, #imgL, #imgR, .t-turn { --tone: var(--turn); }
 .t-move { --tone: var(--move); }
 .t-edit { --tone: var(--edit); }
 .t-note { --tone: var(--add); }
 #del, #delItem, .t-del { --tone: var(--bad); }
 #selAll { --tone: var(--sel); }
-#undo { --tone: var(--back); }
+#undo, #redo { --tone: var(--back); }
 #preview { --tone: var(--look); }
-#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #preview, .tone {
+#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #redo, #preview, .tone {
   color: var(--tone); border-color: color-mix(in srgb, var(--tone) 45%, var(--line));
   background: color-mix(in srgb, var(--tone) 8%, var(--panel));
 }
-:is(#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #preview, .tone):hover:not(:disabled) {
+:is(#rotL, #rotR, #imgL, #imgR, #del, #delItem, #selAll, #undo, #redo, #preview, .tone):hover:not(:disabled) {
   border-color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, var(--panel));
 }
 #add { background: var(--add); border-color: var(--add); color: var(--on-accent); }
@@ -58,10 +55,18 @@ button:has(> .i) { display: inline-flex; align-items: center; justify-content: c
 .name input { flex: 1; width: 150px; min-width: 110px; text-overflow: ellipsis; background: var(--bg); }
 
 .info { display: flex; gap: 12px; align-items: center; margin: 10px 20px 0; }
-#lang { min-height: 32px; padding: 3px 8px; }
 #status { flex: 1; margin: 0; color: var(--soft); min-height: 21px; }
-#keepBox { display: flex; gap: 6px; align-items: center; color: var(--soft); cursor: pointer; }
-#keepBox[hidden] { display: none; }
+#gear { padding: 5px 9px; }
+/* Settings menu, under the button at the right of the bar (placed by app.js). */
+#settings { position: fixed; inset: auto; z-index: 10; margin: 0; width: min(300px, calc(100vw - 16px)); padding: 14px;
+  display: none; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
+#settings:popover-open, #settings.open { display: flex; }
+#settings .field { display: flex; flex-direction: column; gap: 4px; }
+#settings .field span { color: var(--soft); font-size: 13px; }
+#theme { justify-content: flex-start; }
+#keepBox { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+#settings .hint { margin: -6px 0 0 24px; color: var(--soft); font-size: 13px; }
 #errors { margin: 8px 20px 0; padding-left: 20px; color: var(--bad); }
 
 main { flex: 1; display: flex; flex-direction: column; padding: 12px 20px 40px; }
@@ -219,7 +224,7 @@ textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border
   .bar .end { display: contents; }
   #add, #preview, #save { flex: 1 1 26%; min-width: 0; padding: 5px 8px; line-height: 1.2; white-space: normal; }
   .name { order: 1; flex: 1 1 50%; }
-  #lang { order: 1; }
+  #gear { order: 1; }
   .name input { width: 0; min-width: 0; }
 }
 @media (max-width: 760px) {
