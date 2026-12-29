@@ -1368,6 +1368,12 @@ $('rotL').onclick = () => rotate(targets(), -90);
 $('rotR').onclick = () => rotate(targets(), 90);
 $('del').onclick = () => remove(selected);
 $('selAll').onclick = () => { selected = selected.size === pages.length ? new Set() : new Set(pages.map(p => p.id)); render(); };
+// A click on the background, outside the cards and the controls, clears the selection.
+document.addEventListener('click', e => {
+  if (!selected.size || inDialog() || e.shiftKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.closest('.card, header, button, input, select, label, dialog, [popover]')) return;
+  selected = new Set(); render();
+});
 $('undo').onclick = undo;
 $('redo').onclick = redo;
 $('save').onclick = save;
