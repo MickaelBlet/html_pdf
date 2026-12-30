@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `index.html` attached to each GitHub release by a workflow.
+
 ### Changed
 
 - The build now uses `scripts/build.sh` or `scripts/build.bat` instead of Python.
