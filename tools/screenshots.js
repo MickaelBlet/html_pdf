@@ -1,4 +1,4 @@
-// Regenerates docs/images/*.png from the built index.html (run build.py first).
+// Regenerates docs/images/*.png from the built index.html (run scripts/build.sh first).
 //
 // Usage, from anywhere:
 //   npm install --prefix /tmp/pw playwright-core

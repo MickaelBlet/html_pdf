@@ -63,10 +63,11 @@ The numbered markers in the screenshots are explained in the guide.
 
 ## Development
 
-The sources are in `src/`. `index.html` at the root is generated, so do not edit it directly. After a change, rebuild it (Python 3, no dependencies):
+The sources are in `src/`. `index.html` at the root is generated, so do not edit it directly. After a change, rebuild it (no dependencies):
 
 ```sh
-python3 build.py
+scripts/build.sh      # Linux, macOS
+scripts\build.bat     # Windows
 ```
 
 To add a language, add its code and name to `LANGS` in `src/i18n.js`, then one translation to every row of `TEXTS`.
@@ -79,7 +80,7 @@ To add a language, add its code and name to `LANGS` in `src/i18n.js`, then one t
 | `src/i18n.js` | Interface texts in every language |
 | `src/vendor/` | Bundled libraries and their licences |
 | `docs/` | User guide and screenshots |
-| `build.py` | Inlines everything into `index.html` |
+| `scripts/` | Build scripts that inline everything into `index.html` |
 
 ## License
 

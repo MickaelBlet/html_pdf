@@ -8,7 +8,7 @@ Client-side PDF editor shipped as one self-contained `index.html` (works offline
 
 ## Commands
 
-- Build: `python3 build.py` — regenerates the root `index.html` from `src/`. Run after every change in `src/`; never edit the root `index.html` by hand.
+- Build: `scripts/build.sh` (Windows: `scripts\build.bat`) — regenerates the root `index.html` from `src/`. Run after every change in `src/`; never edit the root `index.html` by hand.
 - Run: open `index.html` (or `src/index.html` for unbundled dev) in a browser.
 - Screenshots for `docs/images/` (needs a built `index.html`):
   ```sh
@@ -18,7 +18,7 @@ Client-side PDF editor shipped as one self-contained `index.html` (works offline
 
 ## Build
 
-`build.py` inlines every `<link rel="stylesheet">` and `<script src>` of `src/index.html` (CSS, `src/vendor/*` libs, `i18n.js`, `app.js`), escaping `</script` and `<!--`, and prepends the pdf-lib licence. Script load order in `src/index.html` matters: vendor libs, then `i18n.js`, then `app.js`; all share the global scope.
+`scripts/build.sh` and `scripts/build.bat` (PowerShell embedded after a marker) inline every `<link rel="stylesheet">` and `<script src>` of `src/index.html` (CSS, `src/vendor/*` libs, `i18n.js`, `app.js`), escaping `</script` and `<!--`, and prepend the pdf-lib licence. Keep both scripts in sync; their output must be byte-identical. Script load order in `src/index.html` matters: vendor libs, then `i18n.js`, then `app.js`; all share the global scope.
 
 ## Architecture (`src/app.js`)
 
